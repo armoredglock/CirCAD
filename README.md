@@ -4,6 +4,20 @@
 
 ---
 
+## Download & Install (End Users)
+
+No Node.js, npm, or developer tools required. Download the installer for your operating system from the **[Latest GitHub Release](https://github.com/armoredglock/CirCAD/releases/latest)**:
+
+| Operating System | Installer File | How to Install |
+| --- | --- | --- |
+| **Windows (x64)** | `CirCAD-<version>-win-x64-Setup.exe` | Download and double-click to install (or use `CirCAD-<version>-win-x64-Setup.zip` portable). |
+| **macOS (Apple Silicon / Intel)** | `CirCAD-<version>-mac-arm64.dmg` / `CirCAD-<version>-mac-x64.dmg` | Open the `.dmg` and drag **CirCAD** into **Applications**. |
+| **Linux (x64)** | `CirCAD-<version>-linux-x64.AppImage` or `.deb` | Run `chmod +x *.AppImage && ./CirCAD-*.AppImage`, or install via `sudo dpkg -i CirCAD-*.deb`. |
+
+CirCAD automatically checks **GitHub Releases** (`armoredglock/CirCAD`) on startup and prompts you to download new updates when available.
+
+---
+
 ## Features
 
 - **20+ Realistic Microcontroller Boards & Breadboards**
@@ -23,37 +37,15 @@
 - **PCB Layout & Manufacturing Export**
   - Dual-layer (`F.Cu` / `B.Cu`) routing, ratsnest airwires, Auto-Router, Design Rule Check (DRC), and RS-274X Gerber + Excellon drill export
 - **IDE-Grade Workspace**
-  - VS Code Dark+ and Light themes, customizable UI font size, resizable/collapsible side-by-side right dock panels (Components, Code Editor, Properties), per-design project folders, and automatic GitHub Release update checking.
+  - VS Code Dark+ and Light themes, customizable UI font size, resizable/collapsible side-by-side right dock panels (Components, Code Editor, Properties), and per-design project folders.
 
 ---
 
-## Development
+## Building from Source (Contributors)
 
-### Prerequisites
-- **Node.js** 20+ (22 LTS recommended)
-- **npm** 10+
-
-### Setup & Run
+Requires **Node.js 20+**:
 ```bash
 npm install
 npm test
-npm run dev
+npm run package:win   # or package:mac / package:linux
 ```
-
-### Run Electron Desktop App
-```bash
-npm run desktop
-```
-
-### Build Production Installers
-```bash
-npm run package:win    # Windows (.exe NSIS installer & .zip)
-npm run package:mac    # macOS (arm64 & x64 .dmg & .zip)
-npm run package:linux  # Linux (.AppImage, .deb, .tar.gz)
-```
-
----
-
-## Automated GitHub Releases
-
-Push a version tag (e.g. `v0.1.0`) to trigger [`.github/workflows/release.yml`](.github/workflows/release.yml), which tests and builds native installers for **Windows**, **macOS**, and **Linux** and publishes them to **GitHub Releases**.
