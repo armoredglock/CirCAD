@@ -1,9 +1,9 @@
 {
   "name": "circad",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Cross-platform PCB design, schematic capture, and multi-MCU circuit simulator",
-  "author": "CirCAD",
+  "author": "CirCAD <support@circad.dev>",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
@@ -47,6 +47,7 @@
         { "target": "deb", "arch": ["x64"] },
         { "target": "tar.gz", "arch": ["x64"] }
       ],
+      "maintainer": "CirCAD <support@circad.dev>",
       "category": "Science;Engineering;Electronics",
       "artifactName": "CirCAD-${version}-linux-${arch}.${ext}",
       "icon": "build/icon.png"

@@ -13,6 +13,7 @@ import {
   FileCode2,
   FilePlus2,
   Files,
+  FlipHorizontal2,
   Folder,
   Grid,
   Lasso,
@@ -710,6 +711,16 @@ export function App() {
     return () => window.removeEventListener('mousedown', onDown);
   }, [taskbarPartsOpen]);
 
+  const mirrorSelected = useCallback(() => {
+    const ids = new Set(selectedIds.length > 0 ? selectedIds : selectedId ? [selectedId] : []);
+    if (ids.size === 0 || viewMode !== 'schematic') return;
+    updateComponents((comps) =>
+      comps.map((c) =>
+        ids.has(c.id) ? { ...c, props: { ...c.props, mirrorX: !c.props.mirrorX } } : c
+      )
+    );
+  }, [selectedId, selectedIds, viewMode, updateComponents]);
+
   const rotateSelected = useCallback(() => {
     if (schTool === 'place') {
       setPlacingRotation((r) => ((r + 90) % 360) as 0 | 90 | 180 | 270);
@@ -849,6 +860,7 @@ export function App() {
       if (inText) return;
 
       if (e.key === 'r' || e.key === 'R') rotateSelected();
+      else if (e.key === 'm' || e.key === 'M') mirrorSelected();
       else if (e.key === 'Delete' || e.key === 'Backspace') deleteSelected();
       else if (e.key === 'p' || e.key === 'P') {
         if (viewMode === 'schematic') {
@@ -2759,6 +2771,13 @@ export function App() {
           </button>
           <button
             className="adobe-tool-icon"
+            title="Mirror / Flip Component (M)"
+            onClick={mirrorSelected}
+          >
+            <FlipHorizontal2 size={14} />
+          </button>
+          <button
+            className="adobe-tool-icon"
             title="Rotate CCW 90°"
             onClick={() => {
               if (schTool === 'place') {
@@ -4286,6 +4305,14 @@ export function App() {
                     onClick={rotateSelected}
                   >
                     <RotateCw size={12} /> Rotate (R)
+                  </button>
+                  <button
+                    className="cad-tbtn"
+                    style={{ justifyContent: 'center', border: '1px solid var(--border)' }}
+                    onClick={mirrorSelected}
+                    title="Mirror Horizontal (M)"
+                  >
+                    <FlipHorizontal2 size={12} /> Mirror
                   </button>
                   <button
                     className="cad-tbtn"

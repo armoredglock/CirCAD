@@ -2558,13 +2558,20 @@ export function getRotatedSize(
 }
 
 export function getPinWorldGridPos(
-  comp: { kind: ComponentKind; x: number; y: number; rotation: 0 | 90 | 180 | 270 },
+  comp: {
+    kind: ComponentKind;
+    x: number;
+    y: number;
+    rotation: 0 | 90 | 180 | 270;
+    props?: Record<string, string | number | boolean>;
+  },
   pinId: string
 ): Point | null {
   const def = COMPONENT_LIBRARY[comp.kind];
   const pin = def.pins.find((p) => p.id === pinId);
   if (!pin) return null;
-  const local = rotateLocalPoint(pin.dx, pin.dy, def.width, def.height, comp.rotation);
+  const dx = comp.props?.mirrorX ? def.width - pin.dx : pin.dx;
+  const local = rotateLocalPoint(dx, pin.dy, def.width, def.height, comp.rotation);
   return { x: comp.x + local.x, y: comp.y + local.y };
 }
 

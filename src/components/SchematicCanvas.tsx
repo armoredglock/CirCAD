@@ -558,6 +558,14 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
         ].forEach(([hx, hy]) => ctx.fillRect(hx, hy, 6, 6));
       }
 
+      const isMirrored = Boolean(comp.props?.mirrorX);
+      if (isMirrored) {
+        ctx.save();
+        ctx.translate(cx, 0);
+        ctx.scale(-1, 1);
+        ctx.translate(-cx, 0);
+      }
+
       if (def.category === 'MCU') {
         drawMcuBoardDiagram(
           ctx,
@@ -1144,9 +1152,14 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
         ctx.fillText(def.name.split(' ')[0], cx + 6, cy + 10);
       }
 
+      if (isMirrored) {
+        ctx.restore();
+      }
+
       // Draw pins & MCU pin headers/labels for all 4 sides
       for (const pin of def.pins) {
-        const local = rotateLocalPoint(pin.dx, pin.dy, def.width, def.height, comp.rotation);
+        const dx = isMirrored ? def.width - pin.dx : pin.dx;
+        const local = rotateLocalPoint(dx, pin.dy, def.width, def.height, comp.rotation);
         const pinPx = px + local.x * GRID_PX;
         const pinPy = py + local.y * GRID_PX;
 

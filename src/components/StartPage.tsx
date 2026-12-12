@@ -176,14 +176,11 @@ export const StartPage: React.FC<StartPageProps> = ({
           flexShrink: 0,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '4px 4px 12px' }}>
-          <img src="./icon.png" alt="CirCAD" style={{ width: 32, height: 32, borderRadius: 8 }} />
-          <div>
-            <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-bright)', letterSpacing: '-0.02em' }}>
-              CirCAD
-            </div>
-            <div style={{ fontSize: 11, color: 'var(--text-dim)' }}>Electronics Studio</div>
+        <div style={{ padding: '4px 4px 12px' }}>
+          <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-bright)', letterSpacing: '-0.02em' }}>
+            CirCAD
           </div>
+          <div style={{ fontSize: 11, color: 'var(--text-dim)' }}>Electronics Studio</div>
         </div>
 
         <button

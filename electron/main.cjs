@@ -275,9 +275,13 @@ app.whenReady().then(() => {
 
   ipcMain.handle('cad:checkForUpdates', async (_event, repoSlug) => {
     const currentVersion = app.getVersion();
-    const cleanRepo = String(repoSlug || '').trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, '').replace(/^\/+|\/+$/g, '');
+    const rawInput = String(repoSlug || '').trim();
+    const urlMatch = rawInput.match(/(?:https?:\/\/)?(?:www\.)?github\.com\/([^/\s]+)\/([^/\s#?]+)/i);
+    const cleanRepo = urlMatch
+      ? `${urlMatch[1]}/${urlMatch[2].replace(/\.git$/i, '')}`
+      : rawInput.replace(/\.git$/i, '').replace(/^\/+|\/+$/g, '').split('/').slice(0, 2).join('/');
     if (!cleanRepo || !cleanRepo.includes('/')) {
-      return { hasUpdate: false, currentVersion, error: 'No GitHub repo configured' };
+      return { hasUpdate: false, currentVersion, error: 'Enter a valid GitHub repo (owner/repo or URL)' };
     }
     const https = require('https');
     const isNewer = (latest, current) => {
@@ -291,10 +295,10 @@ app.whenReady().then(() => {
       }
       return false;
     };
-    try {
-      const release = await new Promise((resolve, reject) => {
+    const fetchJson = (apiUrl) =>
+      new Promise((resolve, reject) => {
         const req = https.get(
-          `https://api.github.com/repos/${cleanRepo}/releases/latest`,
+          apiUrl,
           {
             headers: {
               'User-Agent': 'CirCAD-Updater',
@@ -324,6 +328,19 @@ app.whenReady().then(() => {
           reject(new Error('Timeout'));
         });
       });
+    try {
+      let release = null;
+      try {
+        release = await fetchJson(`https://api.github.com/repos/${cleanRepo}/releases/latest`);
+      } catch {
+        const list = await fetchJson(`https://api.github.com/repos/${cleanRepo}/releases?per_page=5`);
+        if (Array.isArray(list)) {
+          release = list.find((r) => !r.draft) || null;
+        }
+      }
+      if (!release) {
+        return { hasUpdate: false, currentVersion, error: 'No published releases found' };
+      }
 
       const latestVersion = String(release.tag_name || '').replace(/^v/i, '');
       const hasUpdate = Boolean(latestVersion && isNewer(latestVersion, currentVersion));
