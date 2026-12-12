@@ -1,0 +1,483 @@
+import React, { useEffect, useState } from 'react';
+import { FolderOpen, Moon, PlusCircle, Settings, Sun, Cpu, Layers, Code2 } from 'lucide-react';
+import { createStarterForBoard } from '../library/templates';
+import { COMPONENT_LIBRARY } from '../library/components';
+import { ComponentPreview } from './ComponentPreview';
+import type { CircuitProject, ComponentKind } from '../types/eda';
+import {
+  createProjectFolder,
+  getDefaultProjectsDir,
+  getRecentProjects,
+  openProjectFolder,
+  pickDirectory,
+  removeRecentProject,
+  type RecentProjectEntry,
+} from '../services/projectStorage';
+
+export type BoardTemplateKey =
+  | 'arduino_uno'
+  | 'arduino_nano'
+  | 'arduino_nano_every'
+  | 'arduino_mega'
+  | 'arduino_leonardo'
+  | 'arduino_pro_mini'
+  | 'esp32_devkit'
+  | 'esp32_s3'
+  | 'esp32_c3'
+  | 'esp32_cam'
+  | 'esp8266_nodemcu'
+  | 'rpi_pico'
+  | 'rpi_pico_w'
+  | 'rpi_4'
+  | 'rpi_5'
+  | 'teensy_41'
+  | 'stm32_bluepill'
+  | 'stm32_blackpill'
+  | 'bbc_microbit'
+  | 'attiny85'
+  | 'blank';
+
+interface BoardOption {
+  key: BoardTemplateKey;
+  name: string;
+  mcu: string;
+  voltage: string;
+  defaultProjectName: string;
+}
+
+const BOARD_OPTIONS: BoardOption[] = [
+  { key: 'arduino_uno', name: 'Arduino Uno R3', mcu: 'ATmega328P · 16 MHz', voltage: '5V', defaultProjectName: 'Arduino_Uno_v1' },
+  { key: 'arduino_nano', name: 'Arduino Nano', mcu: 'ATmega328P · DIP-30', voltage: '5V', defaultProjectName: 'Arduino_Nano_v1' },
+  { key: 'arduino_nano_every', name: 'Arduino Nano Every', mcu: 'ATmega4809 · 20 MHz', voltage: '5V', defaultProjectName: 'Nano_Every_v1' },
+  { key: 'arduino_mega', name: 'Arduino Mega 2560', mcu: 'ATmega2560 · 16 MHz', voltage: '5V', defaultProjectName: 'Arduino_Mega_v1' },
+  { key: 'arduino_leonardo', name: 'Arduino Leonardo', mcu: 'ATmega32U4 · USB', voltage: '5V', defaultProjectName: 'Leonardo_v1' },
+  { key: 'arduino_pro_mini', name: 'Arduino Pro Mini', mcu: 'ATmega328P · Compact', voltage: '5V', defaultProjectName: 'Pro_Mini_v1' },
+  { key: 'esp32_devkit', name: 'ESP32 DevKit v1', mcu: 'ESP32-WROOM · 240 MHz', voltage: '3.3V', defaultProjectName: 'ESP32_Node_v1' },
+  { key: 'esp32_s3', name: 'ESP32-S3 DevKitC', mcu: 'Dual-Core · Dual USB-C', voltage: '3.3V', defaultProjectName: 'ESP32_S3_v1' },
+  { key: 'esp32_c3', name: 'ESP32-C3 SuperMini', mcu: 'RISC-V · 160 MHz', voltage: '3.3V', defaultProjectName: 'ESP32_C3_v1' },
+  { key: 'esp32_cam', name: 'ESP32-CAM (OV2640)', mcu: 'ESP32 + Camera + SD', voltage: '3.3V', defaultProjectName: 'ESP32_CAM_v1' },
+  { key: 'esp8266_nodemcu', name: 'ESP8266 NodeMCU', mcu: 'ESP-12E · 80 MHz', voltage: '3.3V', defaultProjectName: 'ESP8266_WiFi_v1' },
+  { key: 'rpi_pico', name: 'Raspberry Pi Pico', mcu: 'RP2040 · 133 MHz', voltage: '3.3V', defaultProjectName: 'Pico_RP2040_v1' },
+  { key: 'rpi_pico_w', name: 'Raspberry Pi Pico W', mcu: 'RP2040 + CYW43439 WiFi', voltage: '3.3V', defaultProjectName: 'Pico_W_v1' },
+  { key: 'rpi_4', name: 'Raspberry Pi 4 Model B', mcu: 'BCM2711 Quad-Core · 40-Pin', voltage: '3.3V', defaultProjectName: 'RPi4_Project_v1' },
+  { key: 'rpi_5', name: 'Raspberry Pi 5', mcu: 'BCM2712 + RP1 · PCIe', voltage: '3.3V', defaultProjectName: 'RPi5_Project_v1' },
+  { key: 'teensy_41', name: 'Teensy 4.1', mcu: 'Cortex-M7 · 600 MHz', voltage: '3.3V', defaultProjectName: 'Teensy41_v1' },
+  { key: 'stm32_bluepill', name: 'STM32F103 Blue Pill', mcu: 'Cortex-M3 · 72 MHz', voltage: '3.3V', defaultProjectName: 'STM32_BluePill_v1' },
+  { key: 'stm32_blackpill', name: 'STM32F411 Black Pill', mcu: 'Cortex-M4 · USB-C', voltage: '3.3V', defaultProjectName: 'STM32_BlackPill_v1' },
+  { key: 'bbc_microbit', name: 'BBC micro:bit v2', mcu: 'nRF52833 · 5x5 LED Matrix', voltage: '3.3V', defaultProjectName: 'MicroBit_v1' },
+  { key: 'attiny85', name: 'ATtiny85', mcu: '8-Pin AVR · 8 MHz', voltage: '5V', defaultProjectName: 'ATtiny85_Mini_v1' },
+  { key: 'blank', name: 'No Board (Blank Workspace)', mcu: 'Add boards later via +', voltage: 'Custom', defaultProjectName: 'Custom_Board_v1' },
+];
+
+interface StartPageProps {
+  onOpenProject: (proj: CircuitProject, folderPath: string, boardLabel: string) => void;
+  theme?: 'light' | 'dark';
+  onToggleTheme?: () => void;
+  onOpenSettings?: () => void;
+}
+
+export const StartPage: React.FC<StartPageProps> = ({
+  onOpenProject,
+  theme = 'light',
+  onToggleTheme,
+  onOpenSettings,
+}) => {
+  const [selectedBoard, setSelectedBoard] = useState<BoardTemplateKey>('arduino_uno');
+  const [projectName, setProjectName] = useState('Arduino_Uno_v1');
+  const [baseDir, setBaseDir] = useState('D:\\circuitCAD\\Projects');
+  const [recent, setRecent] = useState<RecentProjectEntry[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    getDefaultProjectsDir().then(setBaseDir).catch(() => {});
+    getRecentProjects().then(setRecent).catch(() => {});
+  }, []);
+
+  const handleBrowseDir = async () => {
+    const dir = await pickDirectory();
+    if (dir) setBaseDir(dir);
+  };
+
+  const handleCreate = async () => {
+    const trimmed = projectName.trim();
+    if (!trimmed) {
+      setError('Enter a project name.');
+      return;
+    }
+    setError(null);
+    setBusy(true);
+    try {
+      const proj = createStarterForBoard(selectedBoard, trimmed);
+      const boardOpt = BOARD_OPTIONS.find((b) => b.key === selectedBoard)!;
+      const { folderPath } = await createProjectFolder(baseDir, trimmed, proj, boardOpt.name);
+      onOpenProject(proj, folderPath, boardOpt.name);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to create project folder.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleOpenFolderDialog = async () => {
+    setError(null);
+    try {
+      const opened = await openProjectFolder();
+      if (opened) {
+        onOpenProject(opened.project, opened.folderPath, opened.boardLabel);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not open project folder.');
+    }
+  };
+
+  const handleOpenRecent = async (entry: RecentProjectEntry) => {
+    setError(null);
+    try {
+      const opened = await openProjectFolder(entry.folderPath);
+      if (opened) {
+        onOpenProject(opened.project, opened.folderPath, opened.boardLabel);
+      } else {
+        setError(`Project not found at ${entry.folderPath}`);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to open recent project.');
+    }
+  };
+
+  const handleRemoveRecent = async (e: React.MouseEvent, folderPath: string) => {
+    e.stopPropagation();
+    const next = await removeRecentProject(folderPath);
+    setRecent(next);
+  };
+
+  const selectedOpt = BOARD_OPTIONS.find((opt) => opt.key === selectedBoard);
+
+  return (
+    <div
+      style={{
+        display: 'flex',
+        height: '100%',
+        background: 'var(--bg-dock)',
+        color: 'var(--text)',
+        overflow: 'hidden',
+      }}
+    >
+      {/* Microsoft Fluent Left Navigation Rail */}
+      <aside
+        style={{
+          width: 232,
+          background: 'var(--bg-header)',
+          borderRight: '1px solid var(--border)',
+          display: 'flex',
+          flexDirection: 'column',
+          padding: '18px 14px',
+          gap: 10,
+          flexShrink: 0,
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '4px 4px 12px' }}>
+          <img src="./icon.png" alt="CirCAD" style={{ width: 32, height: 32, borderRadius: 8 }} />
+          <div>
+            <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-bright)', letterSpacing: '-0.02em' }}>
+              CirCAD
+            </div>
+            <div style={{ fontSize: 11, color: 'var(--text-dim)' }}>Electronics Studio</div>
+          </div>
+        </div>
+
+        <button
+          className="adobe-pill-primary"
+          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7 }}
+          onClick={handleCreate}
+          disabled={busy}
+        >
+          <PlusCircle size={14} /> {busy ? 'Creating...' : 'Create Project'}
+        </button>
+
+        <button
+          className="adobe-pill-secondary"
+          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7 }}
+          onClick={handleOpenFolderDialog}
+        >
+          <FolderOpen size={14} /> Open Folder...
+        </button>
+
+        <div style={{ height: 1, background: 'var(--border)', margin: '6px 0' }} />
+
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            padding: '8px 10px',
+            borderRadius: 6,
+            background: 'var(--bg-active)',
+            color: 'var(--text-active)',
+            fontWeight: 600,
+            fontSize: 13,
+            borderLeft: '3px solid var(--accent)',
+          }}
+        >
+          <Cpu size={15} /> Home
+        </div>
+
+        <button
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            padding: '8px 10px',
+            borderRadius: 6,
+            background: 'transparent',
+            border: 'none',
+            color: 'var(--text)',
+            fontSize: 13,
+            cursor: 'pointer',
+            textAlign: 'left',
+          }}
+          onClick={() => {
+            setSelectedBoard('blank');
+            setProjectName('Custom_Board_v1');
+          }}
+        >
+          <Layers size={15} color="var(--text-dim)" /> Blank Canvas
+        </button>
+
+        <div style={{ flex: 1 }} />
+
+        {onOpenSettings && (
+          <button
+            className="cad-tbtn"
+            style={{ width: '100%', justifyContent: 'center', height: 32 }}
+            onClick={onOpenSettings}
+            title="Open Preferences & Settings"
+          >
+            <Settings size={14} /> Settings
+          </button>
+        )}
+
+        {onToggleTheme && (
+          <button
+            className="cad-tbtn"
+            style={{ width: '100%', justifyContent: 'center', height: 32 }}
+            onClick={onToggleTheme}
+            title="Toggle Light / Dark Theme"
+          >
+            {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
+            {theme === 'dark' ? 'Light Mode' : 'Dark Mode'}
+          </button>
+        )}
+      </aside>
+
+      {/* Main Fluent Content Area */}
+      <main
+        style={{
+          flex: 1,
+          padding: '22px 28px',
+          display: 'grid',
+          gridTemplateColumns: 'minmax(360px, 1fr) minmax(360px, 1.2fr)',
+          gap: 20,
+          alignItems: 'stretch',
+          minHeight: 0,
+          overflow: 'auto',
+        }}
+      >
+        {/* Left Column: New Project Configurator */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minHeight: 0 }}>
+          {error && <div className="start-error">{error}</div>}
+
+          <section className="adobe-home-section" style={{ gap: 14, flex: 1, display: 'flex', flexDirection: 'column' }}>
+            <div className="adobe-section-header">
+              <span>New Project</span>
+              {selectedOpt && (
+                <span style={{ fontSize: 11.5, color: 'var(--accent)', fontWeight: 600 }}>
+                  {selectedOpt.voltage} Logic
+                </span>
+              )}
+            </div>
+
+            {/* Live Microcontroller / Board Preview filling the space purposefully */}
+            <div
+              style={{
+                flex: 1,
+                minHeight: 210,
+                background: 'var(--bg-dock)',
+                border: '1px solid var(--border-subtle)',
+                borderRadius: 8,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: 12,
+                position: 'relative',
+                overflow: 'hidden',
+              }}
+            >
+              {selectedBoard !== 'blank' && COMPONENT_LIBRARY[selectedBoard as ComponentKind] ? (
+                <>
+                  <ComponentPreview
+                    kind={selectedBoard as ComponentKind}
+                    width={420}
+                    height={210}
+                    showPins
+                  />
+                  <div
+                    style={{
+                      marginTop: 6,
+                      fontSize: 11,
+                      color: 'var(--text-dim)',
+                      fontFamily: 'var(--mono)',
+                    }}
+                  >
+                    {COMPONENT_LIBRARY[selectedBoard as ComponentKind].pins.length} Pins ·{' '}
+                    {COMPONENT_LIBRARY[selectedBoard as ComponentKind].footprint.widthMm}×
+                    {COMPONENT_LIBRARY[selectedBoard as ComponentKind].footprint.heightMm} mm PCB Footprint
+                  </div>
+                </>
+              ) : (
+                <div style={{ textAlign: 'center', color: 'var(--text-dim)', fontSize: 12.5 }}>
+                  <Layers size={28} style={{ opacity: 0.45, marginBottom: 6 }} />
+                  <div>Blank Schematic &amp; PCB Workspace</div>
+                  <div style={{ fontSize: 11, marginTop: 2 }}>
+                    Add any board, breadboard, or part from the workspace.
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div className="adobe-field">
+                <label>Target Board</label>
+                <select
+                  className="cad-input"
+                  value={selectedBoard}
+                  onChange={(e) => {
+                    const k = e.target.value as BoardTemplateKey;
+                    setSelectedBoard(k);
+                    const found = BOARD_OPTIONS.find((b) => b.key === k);
+                    if (found) setProjectName(found.defaultProjectName);
+                  }}
+                >
+                  {BOARD_OPTIONS.map((opt) => (
+                    <option key={opt.key} value={opt.key}>
+                      {opt.name} ({opt.voltage})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="adobe-field">
+                <label>Project Name</label>
+                <input
+                  type="text"
+                  className="cad-input"
+                  value={projectName}
+                  onChange={(e) => setProjectName(e.target.value)}
+                />
+              </div>
+
+              <div className="adobe-field">
+                <label>Location</label>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <input
+                    type="text"
+                    className="cad-input"
+                    style={{ flex: 1 }}
+                    value={baseDir}
+                    onChange={(e) => setBaseDir(e.target.value)}
+                  />
+                  <button className="cad-btn-secondary" onClick={handleBrowseDir}>
+                    Browse...
+                  </button>
+                </div>
+              </div>
+
+              {selectedOpt && (
+                <div
+                  style={{
+                    fontSize: 12,
+                    color: 'var(--text-dim)',
+                    background: 'var(--bg-dock)',
+                    padding: '8px 10px',
+                    borderRadius: 6,
+                    border: '1px solid var(--border-subtle)',
+                  }}
+                >
+                  <strong>{selectedOpt.name}</strong> — {selectedOpt.mcu} · Logic {selectedOpt.voltage}
+                </div>
+              )}
+            </div>
+          </section>
+        </div>
+
+        {/* Right Column: Recent Projects + Walkthroughs */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16, minHeight: 0 }}>
+          <section className="adobe-home-section" style={{ flex: 1, minHeight: 220, display: 'flex', flexDirection: 'column' }}>
+            <div className="adobe-section-header">
+              <span>Recent Projects</span>
+            </div>
+
+            {recent.length === 0 ? (
+              <div className="start-empty">
+                No recent projects yet. Create a new project on the left or open an existing folder.
+              </div>
+            ) : (
+              <div className="start-recent-list" style={{ flex: 1, maxHeight: 'none' }}>
+                {recent.map((entry) => (
+                  <div
+                    key={entry.folderPath}
+                    className="start-recent-item"
+                    onClick={() => handleOpenRecent(entry)}
+                  >
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div className="start-recent-name">{entry.name}</div>
+                      <div className="start-recent-path">{entry.folderPath}</div>
+                    </div>
+                    <div className="start-recent-meta">
+                      <span>{entry.boardLabel}</span>
+                      <span>{new Date(entry.updatedAt).toLocaleDateString()}</span>
+                    </div>
+                    <button
+                      className="start-recent-remove"
+                      title="Remove from Recent"
+                      onClick={(e) => handleRemoveRecent(e, entry.folderPath)}
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="adobe-home-section" style={{ gap: 10 }}>
+            <div className="adobe-section-header">
+              <span>Workspace Highlights</span>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 12.5 }}>
+                <Cpu size={16} color="var(--accent)" />
+                <span>
+                  <strong>20+ Real Boards &amp; Breadboards:</strong> Arduino, ESP32, RPi 4/5, Pico, Teensy, STM32 &amp; MB-102/400/170 breadboards.
+                </span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 12.5 }}>
+                <Code2 size={16} color="var(--accent)" />
+                <span>
+                  <strong>Multi-MCU Firmware:</strong> Create &amp; import multiple <code>.ino</code>, <code>.py</code> (MicroPython), or <code>.c</code> files per board.
+                </span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 12.5 }}>
+                <Layers size={16} color="var(--accent)" />
+                <span>
+                  <strong>Pro PCB &amp; Gerber Export:</strong> Multi-layer F.Cu/B.Cu routing, DRC, and RS-274X Gerber + Excellon drill export.
+                </span>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  );
+};

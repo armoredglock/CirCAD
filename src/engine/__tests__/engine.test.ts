@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'vitest';
+import { createArduinoStarterProject } from '../../library/templates';
+import { solveCircuit } from '../circuitSolver';
+import { createAvrInstance, stepAvrInstance } from '../mcuSimulator';
+import { extractNetlist } from '../netlist';
+import { computeRatsnest, exportGerberBundle, runDrc } from '../pcbEngine';
+import type { SchematicComponent } from '../../types/eda';
+
+describe('CircuitForge Core Engines', () => {
+  it('extracts nets accurately from the Arduino starter schematic', () => {
+    const proj = createArduinoStarterProject();
+    const nets = extractNetlist(proj.components, proj.wires);
+
+    const gndNet = nets.find((n) => n.name === 'GND');
+    expect(gndNet).toBeDefined();
+    expect(gndNet!.pins.some((p) => p.refDes === 'D1' && p.pinId === 'K')).toBe(true);
+    expect(gndNet!.pins.some((p) => p.refDes === 'U1' && p.pinId === 'GND1')).toBe(true);
+
+    const d13Net = nets.find((n) =>
+      n.pins.some((p) => p.refDes === 'U1' && p.pinId === 'D13')
+    );
+    expect(d13Net).toBeDefined();
+    expect(d13Net!.pins.some((p) => p.refDes === 'R1' && p.pinId === '1')).toBe(true);
+  });
+
+  it('solves LED current and brightness when D13 is driven HIGH', () => {
+    const proj = createArduinoStarterProject();
+    const nets = extractNetlist(proj.components, proj.wires);
+    const result = solveCircuit(proj.components, nets, [
+      { componentId: 'u1', pinId: 'D13', voltage: 5.0, impedanceOhms: 35 },
+    ]);
+
+    expect(result.componentCurrentsMa['d1']).toBeGreaterThan(8);
+    expect(result.ledBrightness['d1']).toBeGreaterThan(0.5);
+  });
+
+  it('executes real avr8js machine code to toggle PB5 (D13) and transmit UART', () => {
+    const blinkAvr = createAvrInstance('u1', 'blink_d13');
+    const initialDriven = stepAvrInstance(blinkAvr, 50, {});
+    const d13Initial = initialDriven.find((d) => d.pinId === 'D13')?.voltage;
+    expect(d13Initial).toBe(5.0);
+
+    // Run enough cycles to pass the delay loop and toggle PB5 LOW
+    let sawLow = false;
+    for (let i = 0; i < 60; i++) {
+      const driven = stepAvrInstance(blinkAvr, 200000, {});
+      if (driven.find((d) => d.pinId === 'D13')?.voltage === 0.0) {
+        sawLow = true;
+        break;
+      }
+    }
+    expect(sawLow).toBe(true);
+
+    // Test UART transmit
+    const lines: string[] = [];
+    const uartAvr = createAvrInstance('u1', 'uart_hello', undefined, (l) => lines.push(l));
+    stepAvrInstance(uartAvr, 100000, {});
+    expect(lines.some((l) => l.includes('OK'))).toBe(true);
+  });
+
+  it('computes PCB ratsnest, runs DRC, and exports valid RS-274X Gerbers', () => {
+    const proj = createArduinoStarterProject();
+    const nets = extractNetlist(proj.components, proj.wires);
+    const ratsnest = computeRatsnest(proj.pcb.footprints, nets, proj.pcb.traces);
+    expect(ratsnest.length).toBeGreaterThan(0);
+
+    const drc = runDrc(proj.pcb.board, proj.pcb.footprints, proj.pcb.traces, ratsnest);
+    expect(drc.some((v) => v.code === 'UNROUTED_NETS')).toBe(true);
+
+    const gerbers = exportGerberBundle(proj.pcb.board, proj.pcb.footprints, proj.pcb.traces);
+    expect(gerbers['F.Cu.gbr']).toContain('%FSLAX46Y46*%');
+    expect(gerbers['Edge.Cuts.gbr']).toContain('M02*');
+    expect(gerbers['drill.drl']).toContain('METRIC,TZ');
+  });
+
+  it('reduces current to microamps and turns off LED when resistance is raised to 1999999 ohms', () => {
+    const proj = createArduinoStarterProject();
+    proj.components = proj.components.map((c) =>
+      c.id === 'r1' ? { ...c, props: { ...c.props, resistanceOhms: 1999999 } } : c
+    );
+    const nets = extractNetlist(proj.components, proj.wires);
+    const solved = solveCircuit(proj.components, nets, [
+      { componentId: 'u1', pinId: 'D13', voltage: 5.0, impedanceOhms: 35 },
+    ]);
+    expect(solved.ledBrightness['d1']).toBe(0);
+    expect(solved.componentCurrentsMa['r1']).toBeGreaterThan(0);
+    expect(solved.componentCurrentsMa['r1']).toBeLessThan(0.01);
+    expect(solved.pinVoltages['d1:A']).toBeGreaterThan(3.0);
+  });
+
+  it('connects breadboard power rails and vertical 5-hole strips electrically', () => {
+    const components: SchematicComponent[] = [
+      { id: 'bb1', refDes: 'BB1', kind: 'breadboard', x: 0, y: 0, rotation: 0, props: {} },
+      { id: 'v1', refDes: 'PWR1', kind: 'vcc', x: 1, y: -1, rotation: 0, props: { voltage: 5 } },
+      { id: 'r1', refDes: 'R1', kind: 'resistor', x: 10, y: 10, rotation: 0, props: { resistanceOhms: 1000 } },
+      { id: 'g1', refDes: 'GND1', kind: 'gnd', x: 1, y: 2, rotation: 0, props: {} },
+    ];
+    // Connect VCC(2,1) -> BB1.TP1(2,1) -> internal rail -> BB1.TP8(16,1) -> R1.1(10,11)
+    // Connect R1.2(14,11) -> BB1.T4A(5,4) -> internal strip -> BB1.T4B(5,5) -> BB1.TN5(10,2) -> internal rail -> GND(2,2)
+    const wires = [
+      { id: 'w1', points: [{ x: 16, y: 1 }, { x: 10, y: 11 }] },
+      { id: 'w2', points: [{ x: 14, y: 11 }, { x: 5, y: 4 }] },
+      { id: 'w3', points: [{ x: 5, y: 5 }, { x: 10, y: 2 }] },
+    ];
+    const nets = extractNetlist(components, wires);
+    const solved = solveCircuit(components, nets, []);
+    expect(solved.componentCurrentsMa['r1']).toBeCloseTo(5.0, 1);
+  });
+});

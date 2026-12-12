@@ -1,0 +1,685 @@
+import type { Net, SchematicComponent } from '../types/eda';
+import { buildPinToNetMap } from './netlist';
+
+export interface DrivenPin {
+  componentId: string;
+  pinId: string;
+  voltage: number;
+  impedanceOhms?: number;
+}
+
+export interface TransientState {
+  capVoltages: Record<string, number>;
+  indCurrents: Record<string, number>;
+}
+
+export interface SolveResult {
+  netVoltages: Record<string, number>;
+  pinVoltages: Record<string, number>;
+  ledBrightness: Record<string, number>;
+  rgbColors: Record<string, { r: number; g: number; b: number }>;
+  servoAngles: Record<string, number>;
+  buzzerActive: Record<string, boolean>;
+  motorSpeed: Record<string, number>;
+  sevenSegMask: Record<string, number>;
+  displayPowered: Record<string, boolean>;
+  componentCurrentsMa: Record<string, number>;
+  componentPowerMw: Record<string, number>;
+  nextTransientState: TransientState;
+}
+
+function solveLinearSystem(A: number[][], b: number[]): number[] {
+  const n = b.length;
+  if (n === 0) return [];
+  const M = A.map((row, i) => [...row, b[i]]);
+
+  for (let col = 0; col < n; col++) {
+    let maxRow = col;
+    let maxVal = Math.abs(M[col][col]);
+    for (let r = col + 1; r < n; r++) {
+      const val = Math.abs(M[r][col]);
+      if (val > maxVal) {
+        maxVal = val;
+        maxRow = r;
+      }
+    }
+    if (maxVal < 1e-12) continue;
+    [M[col], M[maxRow]] = [M[maxRow], M[col]];
+
+    const pivot = M[col][col];
+    for (let r = col + 1; r < n; r++) {
+      const factor = M[r][col] / pivot;
+      if (factor === 0) continue;
+      for (let c = col; c <= n; c++) {
+        M[r][c] -= factor * M[col][c];
+      }
+    }
+  }
+
+  const x = new Array<number>(n).fill(0);
+  for (let r = n - 1; r >= 0; r--) {
+    let sum = M[r][n];
+    for (let c = r + 1; c < n; c++) {
+      sum -= M[r][c] * x[c];
+    }
+    x[r] = Math.abs(M[r][r]) > 1e-12 ? sum / M[r][r] : 0;
+  }
+  return x;
+}
+
+export function solveCircuit(
+  components: SchematicComponent[],
+  nets: Net[],
+  drivenPins: DrivenPin[],
+  prevState?: TransientState,
+  dtSec = 0.04
+): SolveResult {
+  const pinToNet = buildPinToNetMap(nets);
+  const netNames = nets.map((n) => n.name);
+  const netIndex = new Map<string, number>();
+  netNames.forEach((name, idx) => netIndex.set(name, idx));
+
+  const n = netNames.length;
+  if (n === 0) {
+    return {
+      netVoltages: {},
+      pinVoltages: {},
+      ledBrightness: {},
+      rgbColors: {},
+      servoAngles: {},
+      buzzerActive: {},
+      motorSpeed: {},
+      sevenSegMask: {},
+      displayPowered: {},
+      componentCurrentsMa: {},
+      componentPowerMw: {},
+      nextTransientState: { capVoltages: {}, indCurrents: {} },
+    };
+  }
+
+  const getNet = (compId: string, pinId: string): number => {
+    const name = pinToNet.get(`${compId}:${pinId}`);
+    if (!name) return -1;
+    return netIndex.get(name) ?? -1;
+  };
+
+  const sources: Array<{ netIdx: number; voltage: number; rOhms: number }> = [];
+
+  for (const comp of components) {
+    if (comp.kind === 'pir_sensor' && Boolean(comp.props.motion)) {
+      const outIdx = getNet(comp.id, 'OUT');
+      if (outIdx >= 0) sources.push({ netIdx: outIdx, voltage: 3.3, rOhms: 40 });
+    } else if (comp.kind === 'soil_moisture') {
+      const aoIdx = getNet(comp.id, 'AO');
+      const v = Number(comp.props.moisture ?? 0.45) * 3.3;
+      if (aoIdx >= 0) sources.push({ netIdx: aoIdx, voltage: v, rOhms: 100 });
+    } else if (comp.kind === 'gas_mq2') {
+      const aoIdx = getNet(comp.id, 'AO');
+      const ppm = Math.min(1000, Math.max(0, Number(comp.props.ppm ?? 120)));
+      if (aoIdx >= 0) sources.push({ netIdx: aoIdx, voltage: (ppm / 1000) * 5.0, rOhms: 100 });
+    }
+    if (comp.kind === 'gnd') {
+      const idx = getNet(comp.id, 'GND');
+      if (idx >= 0) sources.push({ netIdx: idx, voltage: 0, rOhms: 0.001 });
+    } else if (comp.kind === 'vcc') {
+      const idx = getNet(comp.id, 'VCC');
+      const v = Number(comp.props.voltage ?? 5.0);
+      if (idx >= 0) sources.push({ netIdx: idx, voltage: v, rOhms: 0.01 });
+    } else if (comp.kind === 'battery_9v') {
+      const neg = getNet(comp.id, '-');
+      const pos = getNet(comp.id, '+');
+      const v = Number(comp.props.voltage ?? 9.0);
+      if (neg >= 0) sources.push({ netIdx: neg, voltage: 0, rOhms: 0.05 });
+      if (pos >= 0) sources.push({ netIdx: pos, voltage: v, rOhms: 0.5 });
+    } else if (
+      comp.kind === 'arduino_uno' ||
+      comp.kind === 'arduino_nano' ||
+      comp.kind === 'arduino_nano_every' ||
+      comp.kind === 'arduino_mega' ||
+      comp.kind === 'arduino_leonardo'
+    ) {
+      const gnd = getNet(comp.id, 'GND1');
+      const v5 = getNet(comp.id, '5V');
+      const v3 = getNet(comp.id, '3V3');
+      if (gnd >= 0) sources.push({ netIdx: gnd, voltage: 0, rOhms: 0.001 });
+      if (v5 >= 0) sources.push({ netIdx: v5, voltage: 5.0, rOhms: 0.05 });
+      if (v3 >= 0) sources.push({ netIdx: v3, voltage: 3.3, rOhms: 0.05 });
+    } else if (
+      comp.kind === 'esp32_devkit' ||
+      comp.kind === 'esp32_s3' ||
+      comp.kind === 'esp32_c3' ||
+      comp.kind === 'esp8266_nodemcu'
+    ) {
+      const gnd = getNet(comp.id, 'GND');
+      const v3 = getNet(comp.id, '3V3');
+      if (gnd >= 0) sources.push({ netIdx: gnd, voltage: 0, rOhms: 0.001 });
+      if (v3 >= 0) sources.push({ netIdx: v3, voltage: 3.3, rOhms: 0.05 });
+    } else if (comp.kind === 'rpi_pico' || comp.kind === 'rpi_pico_w') {
+      const gnd1 = getNet(comp.id, 'GND1');
+      const gnd2 = getNet(comp.id, 'GND2');
+      const v3 = getNet(comp.id, '3V3');
+      const vbus = getNet(comp.id, 'VBUS');
+      if (gnd1 >= 0) sources.push({ netIdx: gnd1, voltage: 0, rOhms: 0.001 });
+      if (gnd2 >= 0) sources.push({ netIdx: gnd2, voltage: 0, rOhms: 0.001 });
+      if (v3 >= 0) sources.push({ netIdx: v3, voltage: 3.3, rOhms: 0.05 });
+      if (vbus >= 0) sources.push({ netIdx: vbus, voltage: 5.0, rOhms: 0.05 });
+    } else if (comp.kind === 'stm32_bluepill' || comp.kind === 'stm32_blackpill') {
+      const gnd = getNet(comp.id, 'GND');
+      const v3 = getNet(comp.id, '3V3');
+      const v5 = getNet(comp.id, '5V');
+      if (gnd >= 0) sources.push({ netIdx: gnd, voltage: 0, rOhms: 0.001 });
+      if (v3 >= 0) sources.push({ netIdx: v3, voltage: 3.3, rOhms: 0.05 });
+      if (v5 >= 0) sources.push({ netIdx: v5, voltage: 5.0, rOhms: 0.05 });
+    } else if (comp.kind === 'attiny85') {
+      const gnd = getNet(comp.id, 'GND');
+      const vcc = getNet(comp.id, 'VCC');
+      if (gnd >= 0) sources.push({ netIdx: gnd, voltage: 0, rOhms: 0.001 });
+      if (vcc >= 0) sources.push({ netIdx: vcc, voltage: 5.0, rOhms: 0.05 });
+    }
+  }
+
+  for (const dp of drivenPins) {
+    const idx = getNet(dp.componentId, dp.pinId);
+    if (idx >= 0) {
+      sources.push({
+        netIdx: idx,
+        voltage: dp.voltage,
+        rOhms: dp.impedanceOhms ?? 40,
+      });
+    }
+  }
+
+  let voltages = new Array<number>(n).fill(0);
+  const ledConducting = new Map<string, boolean>();
+
+  for (let iter = 0; iter < 6; iter++) {
+    const G: number[][] = Array.from({ length: n }, () => new Array<number>(n).fill(1e-9));
+    const I = new Array<number>(n).fill(0);
+
+    for (let i = 0; i < n; i++) G[i][i] += 1e-7;
+
+    const stampResistor = (a: number, b: number, rOhms: number) => {
+      const g = 1 / Math.max(rOhms, 1e-4);
+      if (a >= 0) G[a][a] += g;
+      if (b >= 0) G[b][b] += g;
+      if (a >= 0 && b >= 0) {
+        G[a][b] -= g;
+        G[b][a] -= g;
+      }
+    };
+
+    for (const s of sources) {
+      const g = 1 / s.rOhms;
+      G[s.netIdx][s.netIdx] += g;
+      I[s.netIdx] += s.voltage * g;
+    }
+
+    for (const comp of components) {
+      if (comp.kind === 'resistor') {
+        stampResistor(
+          getNet(comp.id, '1'),
+          getNet(comp.id, '2'),
+          Math.max(1, Number(comp.props.resistanceOhms ?? 220))
+        );
+      } else if (comp.kind === 'ldr') {
+        const lux = Math.min(1, Math.max(0, Number(comp.props.lightLevel ?? 0.5)));
+        const r = 500 + (1 - lux) * 49500;
+        stampResistor(getNet(comp.id, '1'), getNet(comp.id, '2'), r);
+      } else if (comp.kind === 'inductor') {
+        const p1 = getNet(comp.id, '1');
+        const p2 = getNet(comp.id, '2');
+        if (prevState && dtSec > 0) {
+          const L = Math.max(1e-6, Number(comp.props.inductanceMh ?? 10) * 1e-3);
+          const geq = Math.min(10, dtSec / L);
+          const iPrev = prevState.indCurrents[comp.id] ?? 0;
+          if (p1 >= 0) {
+            G[p1][p1] += geq;
+            I[p1] -= iPrev;
+          }
+          if (p2 >= 0) {
+            G[p2][p2] += geq;
+            I[p2] += iPrev;
+          }
+          if (p1 >= 0 && p2 >= 0) {
+            G[p1][p2] -= geq;
+            G[p2][p1] -= geq;
+          }
+        } else {
+          stampResistor(p1, p2, 0.1);
+        }
+      } else if (comp.kind === 'fuse') {
+        stampResistor(getNet(comp.id, '1'), getNet(comp.id, '2'), 0.1);
+      } else if (comp.kind === 'voltmeter') {
+        stampResistor(getNet(comp.id, '+'), getNet(comp.id, '-'), 1e7);
+      } else if (comp.kind === 'thermistor_ntc') {
+        const vcc = getNet(comp.id, 'VCC') >= 0 ? voltages[getNet(comp.id, 'VCC')] : 0;
+        const gnd = getNet(comp.id, 'GND') >= 0 ? voltages[getNet(comp.id, 'GND')] : 0;
+        const ao = getNet(comp.id, 'AO');
+        const tempC = Number(comp.props.tempC ?? 25);
+        const tk = Math.max(173.15, tempC + 273.15);
+        const rNtc = 10000 * Math.exp(3950 * (1 / tk - 1 / 298.15));
+        const vOut = vcc - gnd > 2.2 ? gnd + (vcc - gnd) * (10000 / (10000 + rNtc)) : 0;
+        if (ao >= 0) {
+          const g = 1 / 100;
+          G[ao][ao] += g;
+          I[ao] += vOut * g;
+        }
+      } else if (comp.kind === 'hall_sensor') {
+        const vcc = getNet(comp.id, 'VCC') >= 0 ? voltages[getNet(comp.id, 'VCC')] : 0;
+        const gnd = getNet(comp.id, 'GND') >= 0 ? voltages[getNet(comp.id, 'GND')] : 0;
+        const doNet = getNet(comp.id, 'DO');
+        const aoNet = getNet(comp.id, 'AO');
+        const powered = vcc - gnd > 2.4;
+        const magnet = Boolean(comp.props.magnet);
+        if (doNet >= 0 && powered) {
+          const g = 1 / 100;
+          G[doNet][doNet] += g;
+          I[doNet] += (magnet ? gnd : vcc) * g;
+        }
+        if (aoNet >= 0 && powered) {
+          const g = 1 / 100;
+          G[aoNet][aoNet] += g;
+          I[aoNet] += (magnet ? vcc * 0.92 : vcc * 0.5) * g;
+        }
+      } else if (comp.kind === 'water_level') {
+        const vcc = getNet(comp.id, 'VCC') >= 0 ? voltages[getNet(comp.id, 'VCC')] : 0;
+        const gnd = getNet(comp.id, 'GND') >= 0 ? voltages[getNet(comp.id, 'GND')] : 0;
+        const sNet = getNet(comp.id, 'S');
+        const level = Math.max(0, Math.min(100, Number(comp.props.level ?? 35)));
+        if (sNet >= 0 && vcc - gnd > 2.4) {
+          const g = 1 / 150;
+          G[sNet][sNet] += g;
+          I[sNet] += (gnd + ((vcc - gnd) * level) / 100) * g;
+        }
+      } else if (comp.kind === 'flex_sensor') {
+        const angle = Math.max(0, Math.min(90, Number(comp.props.flexAngle ?? 0)));
+        const rFlex = 10000 + angle * 280;
+        stampResistor(getNet(comp.id, '1'), getNet(comp.id, '2'), rFlex);
+      } else if (comp.kind === 'ir_obstacle') {
+        const vcc = getNet(comp.id, 'VCC') >= 0 ? voltages[getNet(comp.id, 'VCC')] : 0;
+        const gnd = getNet(comp.id, 'GND') >= 0 ? voltages[getNet(comp.id, 'GND')] : 0;
+        const outNet = getNet(comp.id, 'OUT');
+        const obstacle = Boolean(comp.props.obstacle);
+        if (outNet >= 0 && vcc - gnd > 2.4) {
+          const g = 1 / 120;
+          G[outNet][outNet] += g;
+          I[outNet] += (obstacle ? gnd : vcc) * g;
+        }
+      } else if (comp.kind === 'tcrt5000') {
+        const vcc = getNet(comp.id, 'VCC') >= 0 ? voltages[getNet(comp.id, 'VCC')] : 0;
+        const gnd = getNet(comp.id, 'GND') >= 0 ? voltages[getNet(comp.id, 'GND')] : 0;
+        const doNet = getNet(comp.id, 'DO');
+        const aoNet = getNet(comp.id, 'AO');
+        const lineDetected = Boolean(comp.props.lineDetected);
+        if (vcc - gnd > 2.4) {
+          const g = 1 / 120;
+          if (doNet >= 0) {
+            G[doNet][doNet] += g;
+            I[doNet] += (lineDetected ? vcc : gnd) * g;
+          }
+          if (aoNet >= 0) {
+            G[aoNet][aoNet] += g;
+            I[aoNet] += (gnd + (vcc - gnd) * (lineDetected ? 0.88 : 0.15)) * g;
+          }
+        }
+      } else if (comp.kind === 'sound_mic') {
+        const vcc = getNet(comp.id, 'VCC') >= 0 ? voltages[getNet(comp.id, 'VCC')] : 0;
+        const gnd = getNet(comp.id, 'GND') >= 0 ? voltages[getNet(comp.id, 'GND')] : 0;
+        const doNet = getNet(comp.id, 'DO');
+        const aoNet = getNet(comp.id, 'AO');
+        const level = Math.max(0, Math.min(100, Number(comp.props.soundLevel ?? 35)));
+        if (vcc - gnd > 2.4) {
+          const g = 1 / 150;
+          if (doNet >= 0) {
+            G[doNet][doNet] += g;
+            I[doNet] += (level > 50 ? vcc : gnd) * g;
+          }
+          if (aoNet >= 0) {
+            G[aoNet][aoNet] += g;
+            I[aoNet] += (gnd + ((vcc - gnd) * level) / 100) * g;
+          }
+        }
+      } else if (comp.kind === 'rain_sensor') {
+        const vcc = getNet(comp.id, 'VCC') >= 0 ? voltages[getNet(comp.id, 'VCC')] : 0;
+        const gnd = getNet(comp.id, 'GND') >= 0 ? voltages[getNet(comp.id, 'GND')] : 0;
+        const doNet = getNet(comp.id, 'DO');
+        const aoNet = getNet(comp.id, 'AO');
+        const rain = Math.max(0, Math.min(100, Number(comp.props.rainLevel ?? 20)));
+        if (vcc - gnd > 2.4) {
+          const g = 1 / 150;
+          if (doNet >= 0) {
+            G[doNet][doNet] += g;
+            I[doNet] += (rain > 35 ? gnd : vcc) * g;
+          }
+          if (aoNet >= 0) {
+            G[aoNet][aoNet] += g;
+            I[aoNet] += (vcc - ((vcc - gnd) * rain) / 100) * g;
+          }
+        }
+      } else if (comp.kind === 'imu_bno055') {
+        stampResistor(getNet(comp.id, 'VCC'), getNet(comp.id, 'GND'), 275);
+      } else if (comp.kind === 'gps_neo6m') {
+        stampResistor(getNet(comp.id, 'VCC'), getNet(comp.id, 'GND'), 85);
+      } else if (comp.kind === 'color_tcs3200') {
+        stampResistor(getNet(comp.id, 'VCC'), getNet(comp.id, 'GND'), 180);
+      } else if (comp.kind === 'rf_433_tx' || comp.kind === 'rf_433_rx') {
+        stampResistor(getNet(comp.id, 'VCC'), getNet(comp.id, 'GND'), 220);
+      } else if (comp.kind === 'ir_transmitter') {
+        const sig = getNet(comp.id, 'SIG') >= 0 ? voltages[getNet(comp.id, 'SIG')] : 0;
+        stampResistor(getNet(comp.id, 'VCC'), getNet(comp.id, 'GND'), sig > 1.5 ? 120 : 1e5);
+      } else if (comp.kind === 'laser_diode') {
+        const sig = getNet(comp.id, 'S') >= 0 ? voltages[getNet(comp.id, 'S')] : 0;
+        stampResistor(getNet(comp.id, 'VCC'), getNet(comp.id, 'GND'), sig > 2.0 ? 140 : 1e5);
+      } else if (comp.kind === 'mosfet_module') {
+        const sigNet = getNet(comp.id, 'SIG');
+        const gndNet = getNet(comp.id, 'GND');
+        const vSig = sigNet >= 0 ? voltages[sigNet] : 0;
+        const vGnd = gndNet >= 0 ? voltages[gndNet] : 0;
+        const on = iter > 0 && vSig - vGnd > 2.0;
+        stampResistor(getNet(comp.id, 'V-'), gndNet, on ? 0.25 : 1e8);
+        stampResistor(getNet(comp.id, 'V+'), getNet(comp.id, 'VCC'), 0.1);
+      } else if (comp.kind === 'l298n_driver') {
+        const v12 = getNet(comp.id, '12V') >= 0 ? voltages[getNet(comp.id, '12V')] : 0;
+        const gnd = getNet(comp.id, 'GND') >= 0 ? voltages[getNet(comp.id, 'GND')] : 0;
+        const drive = (inPin: string, outPin: string) => {
+          const inNet = getNet(comp.id, inPin);
+          const outNet = getNet(comp.id, outPin);
+          if (outNet >= 0 && v12 - gnd > 4.0) {
+            const vin = inNet >= 0 ? voltages[inNet] : 0;
+            const g = 1 / 1.5;
+            G[outNet][outNet] += g;
+            I[outNet] += (vin - gnd > 2.0 ? Math.max(gnd, v12 - 1.4) : gnd) * g;
+          }
+        };
+        drive('IN1', 'OUT1');
+        drive('IN2', 'OUT2');
+        drive('IN3', 'OUT3');
+        drive('IN4', 'OUT4');
+      } else if (comp.kind === 'crystal') {
+        stampResistor(getNet(comp.id, '1'), getNet(comp.id, '2'), 1e7);
+      } else if (comp.kind === 'npn_transistor') {
+        const b = getNet(comp.id, 'B');
+        const c = getNet(comp.id, 'C');
+        const e = getNet(comp.id, 'E');
+        const vb = b >= 0 ? voltages[b] : 0;
+        const ve = e >= 0 ? voltages[e] : 0;
+        const on = iter > 0 && vb - ve > 0.65;
+        stampResistor(c, e, on ? 10 : 1e8);
+      } else if (comp.kind === 'nmos_fet') {
+        const g = getNet(comp.id, 'G');
+        const d = getNet(comp.id, 'D');
+        const s = getNet(comp.id, 'S');
+        const vg = g >= 0 ? voltages[g] : 0;
+        const vs = s >= 0 ? voltages[s] : 0;
+        const on = iter > 0 && vg - vs > Number(comp.props.vth ?? 2.0);
+        stampResistor(d, s, on ? 0.5 : 1e8);
+      } else if (comp.kind === 'relay') {
+        const cp = getNet(comp.id, 'COIL+');
+        const cm = getNet(comp.id, 'COIL-');
+        const vCoil = Math.abs((cp >= 0 ? voltages[cp] : 0) - (cm >= 0 ? voltages[cm] : 0));
+        stampResistor(cp, cm, 70);
+        const energized = vCoil > 3.0;
+        const com = getNet(comp.id, 'COM');
+        stampResistor(com, getNet(comp.id, 'NO'), energized ? 0.05 : 1e8);
+        stampResistor(com, getNet(comp.id, 'NC'), energized ? 1e8 : 0.05);
+      } else if (comp.kind === 'keypad_4x4') {
+        const pk = comp.props.pressedKey as unknown as { row: number; col: number } | undefined;
+        if (pk && pk.row >= 0 && pk.row < 4 && pk.col >= 0 && pk.col < 4) {
+          stampResistor(getNet(comp.id, `R${pk.row + 1}`), getNet(comp.id, `C${pk.col + 1}`), 0.05);
+        }
+      } else if (comp.kind === 'logic_and' || comp.kind === 'logic_or' || comp.kind === 'logic_not') {
+        const a = getNet(comp.id, 'A');
+        const b = getNet(comp.id, 'B');
+        const y = getNet(comp.id, 'Y');
+        const va = a >= 0 ? voltages[a] : 0;
+        const vb = b >= 0 ? voltages[b] : 0;
+        let outHigh = false;
+        if (comp.kind === 'logic_and') outHigh = va > 2.0 && vb > 2.0;
+        else if (comp.kind === 'logic_or') outHigh = va > 2.0 || vb > 2.0;
+        else outHigh = va <= 2.0;
+        if (y >= 0) {
+          const g = 1 / 40;
+          G[y][y] += g;
+          I[y] += (outHigh ? 5.0 : 0.0) * g;
+        }
+      } else if (comp.kind === 'capacitor') {
+        const p1 = getNet(comp.id, '1');
+        const p2 = getNet(comp.id, '2');
+        if (prevState && dtSec > 0) {
+          const C = Math.max(1e-9, Number(comp.props.capacitanceUf ?? 100) * 1e-6);
+          const geq = C / dtSec;
+          const vPrev = prevState.capVoltages[comp.id] ?? 0;
+          const ieq = geq * vPrev;
+          if (p1 >= 0) {
+            G[p1][p1] += geq;
+            I[p1] += ieq;
+          }
+          if (p2 >= 0) {
+            G[p2][p2] += geq;
+            I[p2] -= ieq;
+          }
+          if (p1 >= 0 && p2 >= 0) {
+            G[p1][p2] -= geq;
+            G[p2][p1] -= geq;
+          }
+        } else {
+          // DC steady state: high leakage resistance
+          stampResistor(p1, p2, 1e7);
+        }
+      } else if (comp.kind === 'button') {
+        stampResistor(
+          getNet(comp.id, '1'),
+          getNet(comp.id, '2'),
+          Boolean(comp.props.pressed) ? 0.05 : 1e8
+        );
+      } else if (comp.kind === 'slide_switch') {
+        const closed = Boolean(comp.props.closed);
+        const com = getNet(comp.id, 'COM');
+        const p1 = getNet(comp.id, '1');
+        const p2 = getNet(comp.id, '2');
+        stampResistor(com, p1, closed ? 1e8 : 0.05);
+        stampResistor(com, p2, closed ? 0.05 : 1e8);
+      } else if (comp.kind === 'potentiometer') {
+        const p1 = getNet(comp.id, '1');
+        const pw = getNet(comp.id, 'W');
+        const p2 = getNet(comp.id, '2');
+        const totalR = Math.max(10, Number(comp.props.resistanceOhms ?? 10000));
+        const wiper = Math.min(0.99, Math.max(0.01, Number(comp.props.wiper ?? 0.5)));
+        stampResistor(p1, pw, totalR * wiper);
+        stampResistor(pw, p2, totalR * (1 - wiper));
+      } else if (comp.kind === 'buzzer') {
+        stampResistor(getNet(comp.id, '+'), getNet(comp.id, '-'), 150);
+      } else if (comp.kind === 'dc_motor') {
+        stampResistor(getNet(comp.id, '+'), getNet(comp.id, '-'), 24);
+      } else if (comp.kind === 'solenoid') {
+        stampResistor(getNet(comp.id, '+'), getNet(comp.id, '-'), 18);
+      } else if (comp.kind === 'fan_dc') {
+        stampResistor(getNet(comp.id, '+'), getNet(comp.id, '-'), 30);
+      } else if (comp.kind === 'pump_water') {
+        stampResistor(getNet(comp.id, '+'), getNet(comp.id, '-'), 16);
+      } else if (comp.kind === 'vibration_motor') {
+        stampResistor(getNet(comp.id, '+'), getNet(comp.id, '-'), 35);
+      } else if (comp.kind === 'peltier') {
+        stampResistor(getNet(comp.id, '+'), getNet(comp.id, '-'), 4);
+      } else if (comp.kind === 'led' || comp.kind === 'diode') {
+        const a = getNet(comp.id, 'A');
+        const k = getNet(comp.id, 'K');
+        const vf = Number(comp.props.forwardVoltage ?? (comp.kind === 'diode' ? 0.7 : 2.0));
+        const va = a >= 0 ? voltages[a] : 0;
+        const vk = k >= 0 ? voltages[k] : 0;
+        const estCurrentA = (va - vk - vf) / 25;
+        const conducting =
+          iter === 0 ? true : va - vk > vf * 0.95 && estCurrentA >= 0.00005;
+        ledConducting.set(comp.id, conducting);
+
+        if (conducting && a >= 0 && k >= 0) {
+          const rOn = 25;
+          const g = 1 / rOn;
+          G[a][a] += g;
+          G[k][k] += g;
+          G[a][k] -= g;
+          G[k][a] -= g;
+          I[a] += vf * g;
+          I[k] -= vf * g;
+        } else if (va - vk > 0.3 && a >= 0 && k >= 0) {
+          // Sub-threshold diode knee resistance when current is below 50 uA
+          stampResistor(a, k, 50000);
+        } else {
+          stampResistor(a, k, 1e8);
+        }
+      }
+    }
+
+    voltages = solveLinearSystem(G, I);
+  }
+
+  const netVoltages: Record<string, number> = {};
+  netNames.forEach((name, idx) => {
+    netVoltages[name] = Number(voltages[idx].toFixed(3));
+  });
+
+  const ledBrightness: Record<string, number> = {};
+  const rgbColors: Record<string, { r: number; g: number; b: number }> = {};
+  const servoAngles: Record<string, number> = {};
+  const buzzerActive: Record<string, boolean> = {};
+  const motorSpeed: Record<string, number> = {};
+  const sevenSegMask: Record<string, number> = {};
+  const displayPowered: Record<string, boolean> = {};
+  const componentCurrentsMa: Record<string, number> = {};
+  const componentPowerMw: Record<string, number> = {};
+  const pinVoltages: Record<string, number> = {};
+  const nextTransientState: TransientState = { capVoltages: {}, indCurrents: {} };
+
+  for (const [key, netName] of pinToNet.entries()) {
+    const idx = netIndex.get(netName);
+    if (idx !== undefined) {
+      pinVoltages[key] = Number((voltages[idx] ?? 0).toFixed(3));
+    }
+  }
+
+  for (const comp of components) {
+    if (comp.kind === 'resistor') {
+      const a = getNet(comp.id, '1');
+      const b = getNet(comp.id, '2');
+      const va = a >= 0 ? voltages[a] : 0;
+      const vb = b >= 0 ? voltages[b] : 0;
+      const r = Math.max(1, Number(comp.props.resistanceOhms ?? 220));
+      const iMa = ((va - vb) / r) * 1000;
+      componentCurrentsMa[comp.id] = Number(iMa.toFixed(4));
+      componentPowerMw[comp.id] = Number(Math.abs((va - vb) * iMa).toFixed(4));
+    } else if (comp.kind === 'capacitor') {
+      const p1 = getNet(comp.id, '1');
+      const p2 = getNet(comp.id, '2');
+      const v1 = p1 >= 0 ? voltages[p1] : 0;
+      const v2 = p2 >= 0 ? voltages[p2] : 0;
+      nextTransientState.capVoltages[comp.id] = v1 - v2;
+    } else if (comp.kind === 'inductor') {
+      const p1 = getNet(comp.id, '1');
+      const p2 = getNet(comp.id, '2');
+      const v1 = p1 >= 0 ? voltages[p1] : 0;
+      const v2 = p2 >= 0 ? voltages[p2] : 0;
+      const L = Math.max(1e-6, Number(comp.props.inductanceMh ?? 10) * 1e-3);
+      const geq = dtSec > 0 ? Math.min(10, dtSec / L) : 0;
+      const iPrev = prevState?.indCurrents[comp.id] ?? 0;
+      nextTransientState.indCurrents[comp.id] = iPrev + geq * (v1 - v2);
+    } else if (comp.kind === 'led') {
+      const a = getNet(comp.id, 'A');
+      const k = getNet(comp.id, 'K');
+      const va = a >= 0 ? voltages[a] : 0;
+      const vk = k >= 0 ? voltages[k] : 0;
+      const vf = Number(comp.props.forwardVoltage ?? 2.0);
+      const vd = va - vk;
+      const currentMa = vd > vf && ledConducting.get(comp.id) ? ((vd - vf) / 25) * 1000 : 0;
+      componentCurrentsMa[comp.id] = Number(currentMa.toFixed(2));
+      componentPowerMw[comp.id] = Number(Math.abs(vd * currentMa).toFixed(2));
+      ledBrightness[comp.id] = Math.min(1, Math.max(0, currentMa / 15));
+    } else if (comp.kind === 'rgb_led') {
+      const k = getNet(comp.id, 'K');
+      const vk = k >= 0 ? voltages[k] : 0;
+      const rV = (getNet(comp.id, 'R') >= 0 ? voltages[getNet(comp.id, 'R')] : 0) - vk;
+      const gV = (getNet(comp.id, 'G') >= 0 ? voltages[getNet(comp.id, 'G')] : 0) - vk;
+      const bV = (getNet(comp.id, 'B') >= 0 ? voltages[getNet(comp.id, 'B')] : 0) - vk;
+      rgbColors[comp.id] = {
+        r: rV > 1.8 ? 1 : 0,
+        g: gV > 1.8 ? 1 : 0,
+        b: bV > 1.8 ? 1 : 0,
+      };
+    } else if (comp.kind === 'buzzer') {
+      const vp = getNet(comp.id, '+') >= 0 ? voltages[getNet(comp.id, '+')] : 0;
+      const vn = getNet(comp.id, '-') >= 0 ? voltages[getNet(comp.id, '-')] : 0;
+      buzzerActive[comp.id] = Math.abs(vp - vn) > 1.8;
+    } else if (comp.kind === 'dc_motor') {
+      const vp = getNet(comp.id, '+') >= 0 ? voltages[getNet(comp.id, '+')] : 0;
+      const vn = getNet(comp.id, '-') >= 0 ? voltages[getNet(comp.id, '-')] : 0;
+      const diff = vp - vn;
+      motorSpeed[comp.id] = Math.abs(diff) > 0.5 ? Math.max(-1, Math.min(1, diff / 5.0)) : 0;
+    } else if (
+      comp.kind === 'solenoid' ||
+      comp.kind === 'fan_dc' ||
+      comp.kind === 'pump_water' ||
+      comp.kind === 'vibration_motor' ||
+      comp.kind === 'peltier'
+    ) {
+      const vp = getNet(comp.id, '+') >= 0 ? voltages[getNet(comp.id, '+')] : 0;
+      const vn = getNet(comp.id, '-') >= 0 ? voltages[getNet(comp.id, '-')] : 0;
+      const rMap: Record<string, number> = {
+        solenoid: 18,
+        fan_dc: 30,
+        pump_water: 16,
+        vibration_motor: 35,
+        peltier: 4,
+      };
+      const r = rMap[comp.kind] ?? 24;
+      const iMa = ((vp - vn) / r) * 1000;
+      componentCurrentsMa[comp.id] = Number(iMa.toFixed(2));
+      componentPowerMw[comp.id] = Number(Math.abs((vp - vn) * iMa).toFixed(2));
+    } else if (comp.kind === 'flex_sensor') {
+      const v1 = getNet(comp.id, '1') >= 0 ? voltages[getNet(comp.id, '1')] : 0;
+      const v2 = getNet(comp.id, '2') >= 0 ? voltages[getNet(comp.id, '2')] : 0;
+      const angle = Math.max(0, Math.min(90, Number(comp.props.flexAngle ?? 0)));
+      const rFlex = 10000 + angle * 280;
+      const iMa = ((v1 - v2) / rFlex) * 1000;
+      componentCurrentsMa[comp.id] = Number(iMa.toFixed(4));
+      componentPowerMw[comp.id] = Number(Math.abs((v1 - v2) * iMa).toFixed(4));
+    } else if (comp.kind === 'servo') {
+      const sig = getNet(comp.id, 'SIG') >= 0 ? voltages[getNet(comp.id, 'SIG')] : 0;
+      const vcc = getNet(comp.id, 'VCC') >= 0 ? voltages[getNet(comp.id, 'VCC')] : 0;
+      servoAngles[comp.id] = vcc > 3.0 ? (sig > 2.0 ? 150 : 30) : Number(comp.props.angle ?? 90);
+    } else if (comp.kind === 'seven_seg') {
+      const com = getNet(comp.id, 'COM') >= 0 ? voltages[getNet(comp.id, 'COM')] : 0;
+      let mask = 0;
+      ['A', 'B', 'C', 'D', 'E', 'F', 'G'].forEach((seg, idx) => {
+        const sNet = getNet(comp.id, seg);
+        const sv = sNet >= 0 ? voltages[sNet] : 0;
+        if (sv - com > 1.8) mask |= 1 << idx;
+      });
+      sevenSegMask[comp.id] = mask;
+    } else if (
+      comp.kind === 'lcd_16x2' ||
+      comp.kind === 'oled_128x64' ||
+      comp.kind === 'neopixel_ring' ||
+      comp.kind === 'led_matrix_8x8'
+    ) {
+      const vccNet = getNet(comp.id, 'VCC');
+      const gndNet = getNet(comp.id, 'GND');
+      const vcc = vccNet >= 0 ? voltages[vccNet] : 0;
+      const gnd = gndNet >= 0 ? voltages[gndNet] : 0;
+      displayPowered[comp.id] = vcc - gnd >= 2.8;
+    }
+  }
+
+  return {
+    netVoltages,
+    pinVoltages,
+    ledBrightness,
+    rgbColors,
+    servoAngles,
+    buzzerActive,
+    motorSpeed,
+    sevenSegMask,
+    displayPowered,
+    componentCurrentsMa,
+    componentPowerMw,
+    nextTransientState,
+  };
+}
