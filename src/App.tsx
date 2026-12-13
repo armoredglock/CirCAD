@@ -7,6 +7,7 @@ import {
   Camera,
   ChevronDown,
   ChevronRight,
+  ClipboardCheck,
   Code2,
   Compass,
   CopyPlus,
@@ -38,6 +39,7 @@ import {
   Save,
   Settings,
   ShieldCheck,
+  SlidersHorizontal,
   Trash2,
   Undo2,
   Upload,
@@ -406,8 +408,8 @@ export function App() {
     drc: boolean;
     analyzer: boolean;
     bom: boolean;
-    calc: boolean;
-    layers: boolean;
+    inputs: boolean;
+    notes: boolean;
   }>({
     components: false,
     code: false,
@@ -416,8 +418,8 @@ export function App() {
     drc: false,
     analyzer: false,
     bom: false,
-    calc: false,
-    layers: false,
+    inputs: false,
+    notes: false,
   });
   const [rightPanelWidths, setRightPanelWidths] = useState<{
     components: number;
@@ -427,8 +429,8 @@ export function App() {
     drc: number;
     analyzer: number;
     bom: number;
-    calc: number;
-    layers: number;
+    inputs: number;
+    notes: number;
   }>({
     components: 264,
     code: 320,
@@ -437,8 +439,22 @@ export function App() {
     drc: 272,
     analyzer: 264,
     bom: 272,
-    calc: 264,
-    layers: 256,
+    inputs: 268,
+    notes: 268,
+  });
+  const [designNotes, setDesignNotes] = useState<string>(() => {
+    try {
+      return localStorage.getItem('cf_designNotes') || '';
+    } catch {
+      return '';
+    }
+  });
+  const [reviewChecklist, setReviewChecklist] = useState<Record<string, boolean>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('cf_reviewChecklist') || '{}');
+    } catch {
+      return {};
+    }
   });
   const [collapsedPartCats, setCollapsedPartCats] = useState<Record<string, boolean>>({});
   const [taskbarPartsOpen, setTaskbarPartsOpen] = useState(false);
@@ -1232,7 +1248,7 @@ export function App() {
   };
 
   const startResizeRightPanel = (
-    key: 'components' | 'code' | 'properties' | 'pinout' | 'drc' | 'analyzer' | 'bom' | 'calc' | 'layers',
+    key: 'components' | 'code' | 'properties' | 'pinout' | 'drc' | 'analyzer' | 'bom' | 'inputs' | 'notes',
     e: React.MouseEvent
   ) => {
     e.preventDefault();
@@ -2673,13 +2689,6 @@ export function App() {
             title="Engineering Calculators (Ohm's Law, LED Resistor, Voltage Divider, RC)"
           >
             <Calculator size={13} /> Calc
-          </button>
-          <button
-            className="cad-tbtn"
-            onClick={() => setBomOpen(true)}
-            title="Bill of Materials (BOM)"
-          >
-            <ListChecks size={13} /> BOM
           </button>
         </div>
         </div>
@@ -4924,17 +4933,13 @@ export function App() {
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', gap: 6 }}>
-                  <button
-                    className={`cad-tbtn ${showNodeVoltages ? 'active' : ''}`}
-                    style={{ flex: 1, justifyContent: 'center', fontSize: 'calc(11px * var(--ui-font-scale, 1))' }}
-                    onClick={() => setShowNodeVoltages((v) => !v)}
-                  >
-                    <Activity size={12} /> {showNodeVoltages ? 'Hide Voltages' : 'Show Voltages'}
-                  </button>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-dim)' }}>
+                    PINNED PROBES ({pinnedProbes.length})
+                  </div>
                   <button
                     className="cad-tbtn"
-                    style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))' }}
+                    style={{ height: 22, fontSize: 'calc(10.5px * var(--ui-font-scale, 1))' }}
                     onClick={() => setPinnedProbes([])}
                     disabled={pinnedProbes.length === 0}
                   >
@@ -4943,9 +4948,6 @@ export function App() {
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <div style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-dim)' }}>
-                    PINNED PROBES ({pinnedProbes.length})
-                  </div>
                   {pinnedProbes.length === 0 ? (
                     <div style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>
                       Select the Probe tool (P) and click any pin on the schematic to monitor its voltage here.
@@ -5166,146 +5168,348 @@ export function App() {
           </>
         )}
 
-        {/* Right Panel 8: Quick Engineering Calculators */}
-        {openRightPanels.calc && (
+        {/* Right Panel 8: Live Simulation Inputs & Sensor Deck */}
+        {openRightPanels.inputs && (
           <>
             <div
               className="cad-resize-v"
-              onMouseDown={(e) => startResizeRightPanel('calc', e)}
-              title="Drag to resize Calculators panel"
+              onMouseDown={(e) => startResizeRightPanel('inputs', e)}
+              title="Drag to resize Live Inputs panel"
             />
             <aside
               className="cad-dock-right"
-              style={{ width: rightPanelWidths.calc, minWidth: 220 }}
+              style={{ width: rightPanelWidths.inputs, minWidth: 220 }}
             >
               <div className="cad-dock-header" style={{ padding: '0 8px', justifyContent: 'space-between' }}>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                  <Calculator size={12} /> CALCULATORS
+                  <SlidersHorizontal size={12} /> LIVE SIM INPUTS
                 </span>
                 <button
                   className="cad-tbtn"
                   style={{ height: 22, padding: '0 5px' }}
-                  title="Collapse Calculators"
-                  onClick={() => setOpenRightPanels((p) => ({ ...p, calc: false }))}
+                  title="Collapse Live Sim Inputs"
+                  onClick={() => setOpenRightPanels((p) => ({ ...p, inputs: false }))}
                 >
                   <X size={13} />
                 </button>
               </div>
-              <div className="cad-dock-body" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 12 }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  <div style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-dim)' }}>
-                    LED SERIES RESISTOR
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-                    <label style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>
-                      Supply (V)
-                      <input type="number" step={0.1} className="cad-input" style={{ width: '100%', marginTop: 2 }} value={calcVs} onChange={(e) => setCalcVs(Number(e.target.value))} />
-                    </label>
-                    <label style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>
-                      LED Vf (V)
-                      <input type="number" step={0.1} className="cad-input" style={{ width: '100%', marginTop: 2 }} value={calcVf} onChange={(e) => setCalcVf(Number(e.target.value))} />
-                    </label>
-                  </div>
-                  <label style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>
-                    Target Current (mA)
-                    <input type="number" step={1} className="cad-input" style={{ width: '100%', marginTop: 2 }} value={calcIfMa} onChange={(e) => setCalcIfMa(Math.max(1, Number(e.target.value)))} />
-                  </label>
-                  <div style={{ padding: '7px 9px', borderRadius: 5, background: 'var(--bg-header)', border: '1px solid var(--border-subtle)', fontFamily: 'var(--mono)', fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', color: 'var(--accent)' }}>
-                    R = {(((calcVs - calcVf) / (calcIfMa / 1000)) || 0).toFixed(1)} Ω · {(Math.max(0, calcVs - calcVf) * calcIfMa).toFixed(1)} mW
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  <div style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-dim)' }}>
-                    VOLTAGE DIVIDER
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-                    <label style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>
-                      R1 (Ω)
-                      <input type="number" step={100} className="cad-input" style={{ width: '100%', marginTop: 2 }} value={calcR1} onChange={(e) => setCalcR1(Math.max(1, Number(e.target.value)))} />
-                    </label>
-                    <label style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>
-                      R2 (Ω)
-                      <input type="number" step={100} className="cad-input" style={{ width: '100%', marginTop: 2 }} value={calcR2} onChange={(e) => setCalcR2(Math.max(1, Number(e.target.value)))} />
-                    </label>
-                  </div>
-                  <div style={{ padding: '7px 9px', borderRadius: 5, background: 'var(--bg-header)', border: '1px solid var(--border-subtle)', fontFamily: 'var(--mono)', fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', color: 'var(--text-bright)' }}>
-                    Vout = {((calcVs * calcR2) / (calcR1 + calcR2)).toFixed(3)} V
-                  </div>
-                </div>
+              <div className="cad-dock-body" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {(() => {
+                  const interactiveKinds = new Set<ComponentKind>([
+                    'button',
+                    'slide_switch',
+                    'potentiometer',
+                    'ldr',
+                    'thermistor_ntc',
+                    'pir_sensor',
+                    'ultrasonic',
+                    'soil_moisture',
+                    'gas_mq2',
+                    'water_level',
+                    'flex_sensor',
+                    'sound_mic',
+                    'rain_sensor',
+                    'hall_sensor',
+                    'ir_obstacle',
+                    'tcrt5000',
+                  ]);
+                  const inputs = project.components.filter((c) => interactiveKinds.has(c.kind));
+                  if (inputs.length === 0) {
+                    return (
+                      <div style={{ fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', lineHeight: 1.45 }}>
+                        Add buttons, switches, potentiometers, or sensors to control all live simulation inputs from one deck.
+                      </div>
+                    );
+                  }
+                  const updateProp = (id: string, key: string, val: string | number | boolean) => {
+                    updateComponents((comps) =>
+                      comps.map((c) => (c.id === id ? { ...c, props: { ...c.props, [key]: val } } : c))
+                    );
+                  };
+                  return inputs.map((c) => (
+                    <div
+                      key={c.id}
+                      style={{
+                        padding: '7px 9px',
+                        borderRadius: 5,
+                        background: 'var(--bg-header)',
+                        border: '1px solid var(--border-subtle)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 6,
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontWeight: 600, fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', color: 'var(--text-bright)' }}>
+                          {c.refDes} · {COMPONENT_LIBRARY[c.kind]?.name}
+                        </span>
+                      </div>
+                      {c.kind === 'button' && (
+                        <button
+                          className={`cad-tbtn ${c.props.pressed ? 'active' : ''}`}
+                          style={{ width: '100%', justifyContent: 'center' }}
+                          onClick={() => updateProp(c.id, 'pressed', !Boolean(c.props.pressed))}
+                        >
+                          {c.props.pressed ? 'Pressed (ON)' : 'Released (OFF)'}
+                        </button>
+                      )}
+                      {c.kind === 'slide_switch' && (
+                        <button
+                          className={`cad-tbtn ${c.props.closed ? 'active' : ''}`}
+                          style={{ width: '100%', justifyContent: 'center' }}
+                          onClick={() => updateProp(c.id, 'closed', !Boolean(c.props.closed))}
+                        >
+                          {c.props.closed ? 'Switched ON' : 'Switched OFF'}
+                        </button>
+                      )}
+                      {c.kind === 'potentiometer' && (
+                        <label style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>
+                          Wiper ({Math.round(Number(c.props.wiper ?? 0.5) * 100)}%)
+                          <input
+                            type="range"
+                            min={0.01}
+                            max={0.99}
+                            step={0.01}
+                            style={{ width: '100%' }}
+                            value={Number(c.props.wiper ?? 0.5)}
+                            onChange={(e) => updateProp(c.id, 'wiper', Number(e.target.value))}
+                          />
+                        </label>
+                      )}
+                      {c.kind === 'ldr' && (
+                        <label style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>
+                          Light Level ({Math.round(Number(c.props.lightLevel ?? 0.5) * 100)}%)
+                          <input
+                            type="range"
+                            min={0}
+                            max={1}
+                            step={0.05}
+                            style={{ width: '100%' }}
+                            value={Number(c.props.lightLevel ?? 0.5)}
+                            onChange={(e) => updateProp(c.id, 'lightLevel', Number(e.target.value))}
+                          />
+                        </label>
+                      )}
+                      {c.kind === 'thermistor_ntc' && (
+                        <label style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>
+                          Temperature ({Number(c.props.tempC ?? 25)} °C)
+                          <input
+                            type="range"
+                            min={-10}
+                            max={100}
+                            step={1}
+                            style={{ width: '100%' }}
+                            value={Number(c.props.tempC ?? 25)}
+                            onChange={(e) => updateProp(c.id, 'tempC', Number(e.target.value))}
+                          />
+                        </label>
+                      )}
+                      {(c.kind === 'pir_sensor' || c.kind === 'hall_sensor' || c.kind === 'ir_obstacle' || c.kind === 'tcrt5000') && (() => {
+                        const propKey =
+                          c.kind === 'pir_sensor'
+                            ? 'motion'
+                            : c.kind === 'hall_sensor'
+                            ? 'magnet'
+                            : c.kind === 'ir_obstacle'
+                            ? 'obstacle'
+                            : 'lineDetected';
+                        const active = Boolean(c.props[propKey]);
+                        return (
+                          <button
+                            className={`cad-tbtn ${active ? 'active' : ''}`}
+                            style={{ width: '100%', justifyContent: 'center' }}
+                            onClick={() => updateProp(c.id, propKey, !active)}
+                          >
+                            {active ? 'Triggered (Active)' : 'Idle (Clear)'}
+                          </button>
+                        );
+                      })()}
+                      {(c.kind === 'water_level' || c.kind === 'sound_mic' || c.kind === 'rain_sensor') && (() => {
+                        const propKey =
+                          c.kind === 'water_level'
+                            ? 'level'
+                            : c.kind === 'sound_mic'
+                            ? 'soundLevel'
+                            : 'rainLevel';
+                        const val = Number(c.props[propKey] ?? 30);
+                        return (
+                          <label style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>
+                            Level ({val}%)
+                            <input
+                              type="range"
+                              min={0}
+                              max={100}
+                              step={1}
+                              style={{ width: '100%' }}
+                              value={val}
+                              onChange={(e) => updateProp(c.id, propKey, Number(e.target.value))}
+                            />
+                          </label>
+                        );
+                      })()}
+                      {c.kind === 'gas_mq2' && (
+                        <label style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>
+                          Gas ({Number(c.props.ppm ?? 120)} ppm)
+                          <input
+                            type="range"
+                            min={0}
+                            max={1000}
+                            step={10}
+                            style={{ width: '100%' }}
+                            value={Number(c.props.ppm ?? 120)}
+                            onChange={(e) => updateProp(c.id, 'ppm', Number(e.target.value))}
+                          />
+                        </label>
+                      )}
+                      {c.kind === 'soil_moisture' && (
+                        <label style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>
+                          Moisture ({Math.round(Number(c.props.moisture ?? 0.45) * 100)}%)
+                          <input
+                            type="range"
+                            min={0}
+                            max={1}
+                            step={0.05}
+                            style={{ width: '100%' }}
+                            value={Number(c.props.moisture ?? 0.45)}
+                            onChange={(e) => updateProp(c.id, 'moisture', Number(e.target.value))}
+                          />
+                        </label>
+                      )}
+                      {c.kind === 'flex_sensor' && (
+                        <label style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>
+                          Flex Angle ({Number(c.props.flexAngle ?? 0)}°)
+                          <input
+                            type="range"
+                            min={0}
+                            max={90}
+                            step={1}
+                            style={{ width: '100%' }}
+                            value={Number(c.props.flexAngle ?? 0)}
+                            onChange={(e) => updateProp(c.id, 'flexAngle', Number(e.target.value))}
+                          />
+                        </label>
+                      )}
+                      {c.kind === 'ultrasonic' && (
+                        <label style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>
+                          Distance ({Number(c.props.distanceCm ?? 42)} cm)
+                          <input
+                            type="range"
+                            min={2}
+                            max={400}
+                            step={1}
+                            style={{ width: '100%' }}
+                            value={Number(c.props.distanceCm ?? 42)}
+                            onChange={(e) => updateProp(c.id, 'distanceCm', Number(e.target.value))}
+                          />
+                        </label>
+                      )}
+                    </div>
+                  ));
+                })()}
               </div>
             </aside>
           </>
         )}
 
-        {/* Right Panel 9: PCB Stackup & Project Stats */}
-        {openRightPanels.layers && (
+        {/* Right Panel 9: Engineering Notes & Pre-Fab Checklist */}
+        {openRightPanels.notes && (
           <>
             <div
               className="cad-resize-v"
-              onMouseDown={(e) => startResizeRightPanel('layers', e)}
-              title="Drag to resize Layers & Stats panel"
+              onMouseDown={(e) => startResizeRightPanel('notes', e)}
+              title="Drag to resize Design Notes panel"
             />
             <aside
               className="cad-dock-right"
-              style={{ width: rightPanelWidths.layers, minWidth: 210 }}
+              style={{ width: rightPanelWidths.notes, minWidth: 220 }}
             >
               <div className="cad-dock-header" style={{ padding: '0 8px', justifyContent: 'space-between' }}>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                  <Layers size={12} /> LAYERS &amp; STATS
+                  <ClipboardCheck size={12} /> DESIGN NOTES
                 </span>
                 <button
                   className="cad-tbtn"
                   style={{ height: 22, padding: '0 5px' }}
-                  title="Collapse Layers & Stats"
-                  onClick={() => setOpenRightPanels((p) => ({ ...p, layers: false }))}
+                  title="Collapse Design Notes"
+                  onClick={() => setOpenRightPanels((p) => ({ ...p, notes: false }))}
                 >
                   <X size={13} />
                 </button>
               </div>
               <div className="cad-dock-body" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <div style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-dim)' }}>
-                  ACTIVE COPPER LAYER
+                  PRE-FABRICATION CHECKLIST
                 </div>
-                <div style={{ display: 'flex', gap: 6 }}>
-                  {(['F.Cu', 'B.Cu'] as const).map((layer) => (
-                    <button
-                      key={layer}
-                      className={`cad-tbtn ${activeLayer === layer ? 'active' : ''}`}
-                      style={{ flex: 1, justifyContent: 'center' }}
-                      onClick={() => setActiveLayer(layer)}
-                    >
-                      {layer}
-                    </button>
-                  ))}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                  {[
+                    ['vcc_gnd', 'Verify 3.3V / 5V rails & common GND'],
+                    ['led_res', 'Check current-limiting resistors on LEDs'],
+                    ['drc_clean', 'Resolve all PCB DRC & unrouted nets'],
+                    ['fw_tested', 'Verify firmware & sensor thresholds'],
+                  ].map(([key, label]) => {
+                    const checked = Boolean(reviewChecklist[key]);
+                    return (
+                      <label
+                        key={key}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 8,
+                          padding: '5px 8px',
+                          borderRadius: 4,
+                          background: 'var(--bg-header)',
+                          border: '1px solid var(--border-subtle)',
+                          fontSize: 'calc(11.5px * var(--ui-font-scale, 1))',
+                          color: checked ? 'var(--text-dim)' : 'var(--text)',
+                          textDecoration: checked ? 'line-through' : 'none',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) => {
+                            const next = { ...reviewChecklist, [key]: e.target.checked };
+                            setReviewChecklist(next);
+                            try {
+                              localStorage.setItem('cf_reviewChecklist', JSON.stringify(next));
+                            } catch {
+                              // ignore
+                            }
+                          }}
+                        />
+                        <span>{label}</span>
+                      </label>
+                    );
+                  })}
                 </div>
 
-                <div style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-dim)', marginTop: 4 }}>
-                  DESIGN METRICS
+                <div style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-dim)', marginTop: 2 }}>
+                  ENGINEERING SCRATCHPAD
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-                  {[
-                    ['Components', project.components.length],
-                    ['Wires', project.wires.length],
-                    ['Active Nets', nets.length],
-                    ['PCB Traces', project.pcb.traces.length],
-                    ['Board Area', `${((project.pcb.board.widthMm * project.pcb.board.heightMm) / 100).toFixed(1)} cm²`],
-                    ['Unrouted', ratsnest.length],
-                  ].map(([label, val]) => (
-                    <div
-                      key={String(label)}
-                      style={{
-                        padding: '6px 8px',
-                        borderRadius: 4,
-                        background: 'var(--bg-header)',
-                        border: '1px solid var(--border-subtle)',
-                      }}
-                    >
-                      <div style={{ fontSize: 'calc(10px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>{label}</div>
-                      <div style={{ fontSize: 'calc(13px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-bright)' }}>{val}</div>
-                    </div>
-                  ))}
-                </div>
+                <textarea
+                  className="cad-input"
+                  style={{
+                    width: '100%',
+                    flex: 1,
+                    minHeight: 160,
+                    resize: 'vertical',
+                    fontFamily: 'var(--font)',
+                    fontSize: 'calc(12px * var(--ui-font-scale, 1))',
+                    lineHeight: 1.45,
+                    padding: 8,
+                  }}
+                  placeholder="Write pin assignments, voltage budget notes, or revision reminders..."
+                  value={designNotes}
+                  onChange={(e) => {
+                    setDesignNotes(e.target.value);
+                    try {
+                      localStorage.setItem('cf_designNotes', e.target.value);
+                    } catch {
+                      // ignore
+                    }
+                  }}
+                />
               </div>
             </aside>
           </>
@@ -5368,18 +5572,18 @@ export function App() {
             <Package size={15} />
           </button>
           <button
-            className={`adobe-tool-icon ${openRightPanels.calc ? 'active' : ''}`}
-            title="Engineering Calculators"
-            onClick={() => setOpenRightPanels((p) => ({ ...p, calc: !p.calc }))}
+            className={`adobe-tool-icon ${openRightPanels.inputs ? 'active' : ''}`}
+            title="Live Simulation Inputs & Sensor Deck"
+            onClick={() => setOpenRightPanels((p) => ({ ...p, inputs: !p.inputs }))}
           >
-            <Calculator size={15} />
+            <SlidersHorizontal size={15} />
           </button>
           <button
-            className={`adobe-tool-icon ${openRightPanels.layers ? 'active' : ''}`}
-            title="PCB Layers & Design Stats"
-            onClick={() => setOpenRightPanels((p) => ({ ...p, layers: !p.layers }))}
+            className={`adobe-tool-icon ${openRightPanels.notes ? 'active' : ''}`}
+            title="Design Notes & Pre-Fab Checklist"
+            onClick={() => setOpenRightPanels((p) => ({ ...p, notes: !p.notes }))}
           >
-            <Layers size={15} />
+            <ClipboardCheck size={15} />
           </button>
           {(openRightPanels.components ||
             openRightPanels.code ||
@@ -5388,8 +5592,8 @@ export function App() {
             openRightPanels.drc ||
             openRightPanels.analyzer ||
             openRightPanels.bom ||
-            openRightPanels.calc ||
-            openRightPanels.layers) && (
+            openRightPanels.inputs ||
+            openRightPanels.notes) && (
             <>
               <div className="adobe-tool-sep" />
               <button
@@ -5404,8 +5608,8 @@ export function App() {
                     drc: false,
                     analyzer: false,
                     bom: false,
-                    calc: false,
-                    layers: false,
+                    inputs: false,
+                    notes: false,
                   })
                 }
               >
