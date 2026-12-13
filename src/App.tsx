@@ -2388,6 +2388,17 @@ export function App() {
 
       {/* Top Toolbar */}
       <div className="cad-toolbar">
+        <div
+          style={{
+            flex: 1,
+            minWidth: 0,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 5,
+            overflowX: 'auto',
+            overflowY: 'hidden',
+          }}
+        >
         <button className="cad-tbtn" onClick={handleCloseToStartPage}>
           <Folder size={13} /> Home
         </button>
@@ -2680,6 +2691,20 @@ export function App() {
           >
             {theme === 'dark' ? <Sun size={13} /> : <Moon size={13} />}
           </button>
+        </div>
+        </div>
+
+        {/* Fixed Simulation Controls (always visible, never scrolled out) */}
+        <div
+          style={{
+            flexShrink: 0,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            paddingLeft: 8,
+            borderLeft: '1px solid var(--border)',
+          }}
+        >
           <label
             style={{
               display: 'inline-flex',
@@ -2706,7 +2731,7 @@ export function App() {
             {sim.running ? <Pause size={13} /> : <Play size={13} />}
             {sim.running ? 'Stop' : 'Simulate'}
           </button>
-          <button className="cad-tbtn" onClick={resetSimulation} title="Reset">
+          <button className="cad-tbtn" onClick={resetSimulation} title="Reset Simulation">
             <RotateCw size={13} />
           </button>
         </div>

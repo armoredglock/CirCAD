@@ -295,9 +295,8 @@ textarea:focus-visible {
   display: flex;
   align-items: center;
   padding: 0 12px;
-  gap: 6px;
-  overflow-x: auto;
-  overflow-y: hidden;
+  gap: 8px;
+  overflow: hidden;
   flex-wrap: nowrap;
   white-space: nowrap;
 }
@@ -351,30 +350,49 @@ textarea:focus-visible {
 }
 
 .cad-tbtn.run {
-  background: linear-gradient(135deg, #16a34a, #15803d);
-  border-color: #15803d;
+  background: var(--accent);
+  border-color: var(--accent);
   color: #ffffff;
   font-weight: 600;
   padding: 0 12px;
-  border-radius: 6px;
-  box-shadow: 0 1px 4px rgba(22, 163, 74, 0.28);
+  border-radius: 4px;
 }
 
 .cad-tbtn.run:hover:not(:disabled) {
-  background: linear-gradient(135deg, #22c55e, #16a34a);
-  border-color: #16a34a;
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
   color: #ffffff;
-  box-shadow: 0 2px 8px rgba(22, 163, 74, 0.36);
 }
 
 .cad-tbtn.stop {
-  background: linear-gradient(135deg, #dc2626, #b91c1c);
-  border-color: #b91c1c;
+  background: #c72e2e;
+  border-color: #c72e2e;
   color: #ffffff;
   font-weight: 600;
   padding: 0 12px;
-  border-radius: 6px;
-  box-shadow: 0 1px 4px rgba(220, 38, 38, 0.28);
+  border-radius: 4px;
+}
+
+[data-theme='dark'] .cad-tbtn.run {
+  background: #0e639c;
+  border-color: #0e639c;
+  color: #ffffff;
+}
+
+[data-theme='dark'] .cad-tbtn.run:hover:not(:disabled) {
+  background: #1177bb;
+  border-color: #1177bb;
+}
+
+[data-theme='dark'] .cad-tbtn.stop {
+  background: #a1260d;
+  border-color: #a1260d;
+  color: #ffffff;
+}
+
+[data-theme='dark'] .cad-tbtn.stop:hover:not(:disabled) {
+  background: #c53418;
+  border-color: #c53418;
 }
 
 .cad-tbtn.stop:hover:not(:disabled) {
