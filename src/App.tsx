@@ -25,6 +25,7 @@ import {
   Magnet,
   Maximize2,
   MousePointer,
+  Package,
   PanelRightClose,
   Pause,
   Pencil,
@@ -404,6 +405,9 @@ export function App() {
     pinout: boolean;
     drc: boolean;
     analyzer: boolean;
+    bom: boolean;
+    calc: boolean;
+    layers: boolean;
   }>({
     components: false,
     code: false,
@@ -411,6 +415,9 @@ export function App() {
     pinout: false,
     drc: false,
     analyzer: false,
+    bom: false,
+    calc: false,
+    layers: false,
   });
   const [rightPanelWidths, setRightPanelWidths] = useState<{
     components: number;
@@ -419,6 +426,9 @@ export function App() {
     pinout: number;
     drc: number;
     analyzer: number;
+    bom: number;
+    calc: number;
+    layers: number;
   }>({
     components: 264,
     code: 320,
@@ -426,6 +436,9 @@ export function App() {
     pinout: 264,
     drc: 272,
     analyzer: 264,
+    bom: 272,
+    calc: 264,
+    layers: 256,
   });
   const [collapsedPartCats, setCollapsedPartCats] = useState<Record<string, boolean>>({});
   const [taskbarPartsOpen, setTaskbarPartsOpen] = useState(false);
@@ -1219,7 +1232,7 @@ export function App() {
   };
 
   const startResizeRightPanel = (
-    key: 'components' | 'code' | 'properties' | 'pinout' | 'drc' | 'analyzer',
+    key: 'components' | 'code' | 'properties' | 'pinout' | 'drc' | 'analyzer' | 'bom' | 'calc' | 'layers',
     e: React.MouseEvent
   ) => {
     e.preventDefault();
@@ -5038,6 +5051,266 @@ export function App() {
           </>
         )}
 
+        {/* Right Panel 7: Bill of Materials (BOM) */}
+        {openRightPanels.bom && (
+          <>
+            <div
+              className="cad-resize-v"
+              onMouseDown={(e) => startResizeRightPanel('bom', e)}
+              title="Drag to resize BOM panel"
+            />
+            <aside
+              className="cad-dock-right"
+              style={{ width: rightPanelWidths.bom, minWidth: 220 }}
+            >
+              <div className="cad-dock-header" style={{ padding: '0 8px', justifyContent: 'space-between' }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                  <Package size={12} /> BILL OF MATERIALS
+                </span>
+                <button
+                  className="cad-tbtn"
+                  style={{ height: 22, padding: '0 5px' }}
+                  title="Collapse BOM"
+                  onClick={() => setOpenRightPanels((p) => ({ ...p, bom: false }))}
+                >
+                  <X size={13} />
+                </button>
+              </div>
+              <div className="cad-dock-body" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {(() => {
+                  const grouped = new Map<string, { name: string; footprint: string; refs: string[]; value: string }>();
+                  for (const c of project.components) {
+                    const def = COMPONENT_LIBRARY[c.kind];
+                    const val = String(c.props.resistanceOhms ? `${c.props.resistanceOhms}Ω` : c.props.capacitanceUf ? `${c.props.capacitanceUf}µF` : c.props.value ?? '');
+                    const key = `${c.kind}::${val}`;
+                    const existing = grouped.get(key);
+                    if (existing) existing.refs.push(c.refDes);
+                    else {
+                      grouped.set(key, {
+                        name: def?.name ?? c.kind,
+                        footprint: def?.footprint?.name ?? 'Custom',
+                        refs: [c.refDes],
+                        value: val,
+                      });
+                    }
+                  }
+                  const rows = Array.from(grouped.values());
+                  return (
+                    <>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>
+                          {project.components.length} parts · {rows.length} unique
+                        </span>
+                        <button
+                          className="cad-tbtn"
+                          style={{ height: 24, fontSize: 'calc(11px * var(--ui-font-scale, 1))' }}
+                          onClick={() => {
+                            const csv = ['Qty,Part,Value,Footprint,Designators']
+                              .concat(
+                                rows.map(
+                                  (r) => `${r.refs.length},"${r.name}","${r.value}","${r.footprint}","${r.refs.join(' ')}"`
+                                )
+                              )
+                              .join('\n');
+                            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+                            const url = URL.createObjectURL(blob);
+                            const a = document.createElement('a');
+                            a.href = url;
+                            a.download = `${project.name.replace(/\s+/g, '_')}_BOM.csv`;
+                            a.click();
+                            URL.revokeObjectURL(url);
+                          }}
+                        >
+                          <Download size={12} /> CSV
+                        </button>
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                        {rows.length === 0 ? (
+                          <div style={{ fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>
+                            No components placed yet.
+                          </div>
+                        ) : (
+                          rows.map((r, i) => (
+                            <div
+                              key={i}
+                              style={{
+                                padding: '6px 8px',
+                                borderRadius: 5,
+                                background: 'var(--bg-header)',
+                                border: '1px solid var(--border-subtle)',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: 3,
+                              }}
+                            >
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                                <span style={{ fontWeight: 600, fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', color: 'var(--text-bright)' }}>
+                                  {r.name}
+                                </span>
+                                <span style={{ fontWeight: 700, fontSize: 'calc(11px * var(--ui-font-scale, 1))', color: 'var(--accent)' }}>
+                                  ×{r.refs.length}
+                                </span>
+                              </div>
+                              <div style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', fontFamily: 'var(--mono)' }}>
+                                {r.refs.join(', ')}{r.value ? ` · ${r.value}` : ''} · {r.footprint}
+                              </div>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    </>
+                  );
+                })()}
+              </div>
+            </aside>
+          </>
+        )}
+
+        {/* Right Panel 8: Quick Engineering Calculators */}
+        {openRightPanels.calc && (
+          <>
+            <div
+              className="cad-resize-v"
+              onMouseDown={(e) => startResizeRightPanel('calc', e)}
+              title="Drag to resize Calculators panel"
+            />
+            <aside
+              className="cad-dock-right"
+              style={{ width: rightPanelWidths.calc, minWidth: 220 }}
+            >
+              <div className="cad-dock-header" style={{ padding: '0 8px', justifyContent: 'space-between' }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                  <Calculator size={12} /> CALCULATORS
+                </span>
+                <button
+                  className="cad-tbtn"
+                  style={{ height: 22, padding: '0 5px' }}
+                  title="Collapse Calculators"
+                  onClick={() => setOpenRightPanels((p) => ({ ...p, calc: false }))}
+                >
+                  <X size={13} />
+                </button>
+              </div>
+              <div className="cad-dock-body" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <div style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-dim)' }}>
+                    LED SERIES RESISTOR
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                    <label style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>
+                      Supply (V)
+                      <input type="number" step={0.1} className="cad-input" style={{ width: '100%', marginTop: 2 }} value={calcVs} onChange={(e) => setCalcVs(Number(e.target.value))} />
+                    </label>
+                    <label style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>
+                      LED Vf (V)
+                      <input type="number" step={0.1} className="cad-input" style={{ width: '100%', marginTop: 2 }} value={calcVf} onChange={(e) => setCalcVf(Number(e.target.value))} />
+                    </label>
+                  </div>
+                  <label style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>
+                    Target Current (mA)
+                    <input type="number" step={1} className="cad-input" style={{ width: '100%', marginTop: 2 }} value={calcIfMa} onChange={(e) => setCalcIfMa(Math.max(1, Number(e.target.value)))} />
+                  </label>
+                  <div style={{ padding: '7px 9px', borderRadius: 5, background: 'var(--bg-header)', border: '1px solid var(--border-subtle)', fontFamily: 'var(--mono)', fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', color: 'var(--accent)' }}>
+                    R = {(((calcVs - calcVf) / (calcIfMa / 1000)) || 0).toFixed(1)} Ω · {(Math.max(0, calcVs - calcVf) * calcIfMa).toFixed(1)} mW
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <div style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-dim)' }}>
+                    VOLTAGE DIVIDER
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                    <label style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>
+                      R1 (Ω)
+                      <input type="number" step={100} className="cad-input" style={{ width: '100%', marginTop: 2 }} value={calcR1} onChange={(e) => setCalcR1(Math.max(1, Number(e.target.value)))} />
+                    </label>
+                    <label style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>
+                      R2 (Ω)
+                      <input type="number" step={100} className="cad-input" style={{ width: '100%', marginTop: 2 }} value={calcR2} onChange={(e) => setCalcR2(Math.max(1, Number(e.target.value)))} />
+                    </label>
+                  </div>
+                  <div style={{ padding: '7px 9px', borderRadius: 5, background: 'var(--bg-header)', border: '1px solid var(--border-subtle)', fontFamily: 'var(--mono)', fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', color: 'var(--text-bright)' }}>
+                    Vout = {((calcVs * calcR2) / (calcR1 + calcR2)).toFixed(3)} V
+                  </div>
+                </div>
+              </div>
+            </aside>
+          </>
+        )}
+
+        {/* Right Panel 9: PCB Stackup & Project Stats */}
+        {openRightPanels.layers && (
+          <>
+            <div
+              className="cad-resize-v"
+              onMouseDown={(e) => startResizeRightPanel('layers', e)}
+              title="Drag to resize Layers & Stats panel"
+            />
+            <aside
+              className="cad-dock-right"
+              style={{ width: rightPanelWidths.layers, minWidth: 210 }}
+            >
+              <div className="cad-dock-header" style={{ padding: '0 8px', justifyContent: 'space-between' }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                  <Layers size={12} /> LAYERS &amp; STATS
+                </span>
+                <button
+                  className="cad-tbtn"
+                  style={{ height: 22, padding: '0 5px' }}
+                  title="Collapse Layers & Stats"
+                  onClick={() => setOpenRightPanels((p) => ({ ...p, layers: false }))}
+                >
+                  <X size={13} />
+                </button>
+              </div>
+              <div className="cad-dock-body" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-dim)' }}>
+                  ACTIVE COPPER LAYER
+                </div>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  {(['F.Cu', 'B.Cu'] as const).map((layer) => (
+                    <button
+                      key={layer}
+                      className={`cad-tbtn ${activeLayer === layer ? 'active' : ''}`}
+                      style={{ flex: 1, justifyContent: 'center' }}
+                      onClick={() => setActiveLayer(layer)}
+                    >
+                      {layer}
+                    </button>
+                  ))}
+                </div>
+
+                <div style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-dim)', marginTop: 4 }}>
+                  DESIGN METRICS
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                  {[
+                    ['Components', project.components.length],
+                    ['Wires', project.wires.length],
+                    ['Active Nets', nets.length],
+                    ['PCB Traces', project.pcb.traces.length],
+                    ['Board Area', `${((project.pcb.board.widthMm * project.pcb.board.heightMm) / 100).toFixed(1)} cm²`],
+                    ['Unrouted', ratsnest.length],
+                  ].map(([label, val]) => (
+                    <div
+                      key={String(label)}
+                      style={{
+                        padding: '6px 8px',
+                        borderRadius: 4,
+                        background: 'var(--bg-header)',
+                        border: '1px solid var(--border-subtle)',
+                      }}
+                    >
+                      <div style={{ fontSize: 'calc(10px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>{label}</div>
+                      <div style={{ fontSize: 'calc(13px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-bright)' }}>{val}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </aside>
+          </>
+        )}
+
         {/* Rightmost Vertical Category Rail (matches Left Tool Strip) */}
         <aside
           className="adobe-tool-rail"
@@ -5086,12 +5359,37 @@ export function App() {
           >
             <BarChart3 size={15} />
           </button>
+          <div className="adobe-tool-sep" />
+          <button
+            className={`adobe-tool-icon ${openRightPanels.bom ? 'active' : ''}`}
+            title="Bill of Materials (BOM)"
+            onClick={() => setOpenRightPanels((p) => ({ ...p, bom: !p.bom }))}
+          >
+            <Package size={15} />
+          </button>
+          <button
+            className={`adobe-tool-icon ${openRightPanels.calc ? 'active' : ''}`}
+            title="Engineering Calculators"
+            onClick={() => setOpenRightPanels((p) => ({ ...p, calc: !p.calc }))}
+          >
+            <Calculator size={15} />
+          </button>
+          <button
+            className={`adobe-tool-icon ${openRightPanels.layers ? 'active' : ''}`}
+            title="PCB Layers & Design Stats"
+            onClick={() => setOpenRightPanels((p) => ({ ...p, layers: !p.layers }))}
+          >
+            <Layers size={15} />
+          </button>
           {(openRightPanels.components ||
             openRightPanels.code ||
             openRightPanels.properties ||
             openRightPanels.pinout ||
             openRightPanels.drc ||
-            openRightPanels.analyzer) && (
+            openRightPanels.analyzer ||
+            openRightPanels.bom ||
+            openRightPanels.calc ||
+            openRightPanels.layers) && (
             <>
               <div className="adobe-tool-sep" />
               <button
@@ -5105,6 +5403,9 @@ export function App() {
                     pinout: false,
                     drc: false,
                     analyzer: false,
+                    bom: false,
+                    calc: false,
+                    layers: false,
                   })
                 }
               >
