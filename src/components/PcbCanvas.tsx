@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { drawCanvasRulers } from './canvasRulers';
 import { getFootprintPadsWorld } from '../engine/pcbEngine';
 import { COMPONENT_LIBRARY, getRotatedSize } from '../library/components';
 import type {
@@ -436,6 +437,19 @@ export const PcbCanvas: React.FC<PcbCanvasProps> = ({
     }
 
     ctx.restore();
+
+    drawCanvasRulers({
+      ctx,
+      width: w,
+      height: h,
+      panX: pan.x,
+      panY: pan.y,
+      zoom,
+      pixelsPerUnit: MM_TO_PX,
+      unitLabel: 'mm',
+      cursorWorld: hoverMm,
+      dark: document.documentElement.dataset.theme === 'dark',
+    });
   }, [
     board,
     footprints,

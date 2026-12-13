@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { extractNetlist } from '../engine/netlist';
 import { drawMcuBoardDiagram } from './boardRenderer';
+import { drawCanvasRulers } from './canvasRulers';
 import { drawRealisticComponent } from './componentRenderer';
 import {
   COMPONENT_LIBRARY,
@@ -1520,6 +1521,19 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
     }
 
     ctx.restore();
+
+    drawCanvasRulers({
+      ctx,
+      width: w,
+      height: h,
+      panX: pan.x,
+      panY: pan.y,
+      zoom,
+      pixelsPerUnit: GRID_PX,
+      unitLabel: 'grid',
+      cursorWorld: hoverGrid,
+      dark: theme === 'dark',
+    });
   }, [
     components,
     wires,
