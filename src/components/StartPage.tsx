@@ -1,5 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { FolderOpen, Moon, PlusCircle, Settings, Sun, Cpu, Layers, Code2 } from 'lucide-react';
+import {
+  FolderOpen,
+  Moon,
+  PlusCircle,
+  Settings,
+  Sun,
+  Cpu,
+  Layers,
+  Code2,
+  Sparkles,
+  Keyboard,
+  LayoutGrid,
+  CheckCircle2,
+} from 'lucide-react';
 import { createStarterForBoard } from '../library/templates';
 import { COMPONENT_LIBRARY } from '../library/components';
 import { ComponentPreview } from './ComponentPreview';
@@ -96,6 +109,8 @@ export const StartPage: React.FC<StartPageProps> = ({
   const [recent, setRecent] = useState<RecentProjectEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [homeTab, setHomeTab] = useState<'home' | 'boards' | 'templates' | 'shortcuts'>('home');
+  const [boardFilter, setBoardFilter] = useState<string>('');
 
   useEffect(() => {
     getDefaultProjectsDir().then(setBaseDir).catch(() => {});
@@ -210,22 +225,44 @@ export const StartPage: React.FC<StartPageProps> = ({
 
         <div style={{ height: 1, background: 'var(--border)', margin: '6px 0' }} />
 
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            padding: '8px 10px',
-            borderRadius: 6,
-            background: 'var(--bg-active)',
-            color: 'var(--text-active)',
-            fontWeight: 600,
-            fontSize: 13,
-            borderLeft: '3px solid var(--accent)',
-          }}
-        >
-          <Cpu size={15} /> Home
+        <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-dim)', padding: '2px 10px' }}>
+          Workspace
         </div>
+
+        {(
+          [
+            { id: 'home', label: 'Home', icon: <Cpu size={15} /> },
+            { id: 'boards', label: `Board Catalog (${BOARD_OPTIONS.length})`, icon: <LayoutGrid size={15} /> },
+            { id: 'templates', label: 'Starter Templates', icon: <Sparkles size={15} /> },
+            { id: 'shortcuts', label: 'Shortcuts & Guide', icon: <Keyboard size={15} /> },
+          ] as const
+        ).map((item) => {
+          const active = homeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                padding: '8px 10px',
+                borderRadius: 6,
+                background: active ? 'var(--bg-active)' : 'transparent',
+                border: 'none',
+                borderLeft: active ? '3px solid var(--accent)' : '3px solid transparent',
+                color: active ? 'var(--text-active)' : 'var(--text)',
+                fontWeight: active ? 600 : 400,
+                fontSize: 12.5,
+                cursor: 'pointer',
+                textAlign: 'left',
+              }}
+              onClick={() => setHomeTab(item.id)}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
 
         <button
           style={{
@@ -236,18 +273,42 @@ export const StartPage: React.FC<StartPageProps> = ({
             borderRadius: 6,
             background: 'transparent',
             border: 'none',
+            borderLeft: '3px solid transparent',
             color: 'var(--text)',
-            fontSize: 13,
+            fontSize: 12.5,
             cursor: 'pointer',
             textAlign: 'left',
           }}
           onClick={() => {
             setSelectedBoard('blank');
             setProjectName('Custom_Board_v1');
+            setHomeTab('home');
           }}
         >
           <Layers size={15} color="var(--text-dim)" /> Blank Canvas
         </button>
+
+        <div
+          style={{
+            marginTop: 8,
+            padding: '10px 10px',
+            borderRadius: 6,
+            background: 'var(--bg-dock)',
+            border: '1px solid var(--border-subtle)',
+            fontSize: 11,
+            color: 'var(--text-dim)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 4,
+          }}
+        >
+          <div style={{ fontWeight: 600, color: 'var(--text)', fontSize: 11.5 }}>Environment</div>
+          <div>Recent Projects: {recent.length}</div>
+          <div>Boards Available: {BOARD_OPTIONS.length}</div>
+          <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={baseDir}>
+            Dir: {baseDir || 'Loading...'}
+          </div>
+        </div>
 
         <div style={{ flex: 1 }} />
 
@@ -276,6 +337,177 @@ export const StartPage: React.FC<StartPageProps> = ({
       </aside>
 
       {/* Main Fluent Content Area */}
+      {homeTab === 'boards' ? (
+        <main style={{ flex: 1, padding: '22px 28px', overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <div>
+              <h2 style={{ margin: 0, fontSize: 18, color: 'var(--text-bright)' }}>Supported Board Catalog</h2>
+              <div style={{ fontSize: 12, color: 'var(--text-dim)', marginTop: 2 }}>
+                Click any board to select it for your new project and return to Home.
+              </div>
+            </div>
+            <input
+              className="cad-input"
+              style={{ width: 240 }}
+              placeholder="Filter boards (e.g. R4, ESP32, Pico)..."
+              value={boardFilter}
+              onChange={(e) => setBoardFilter(e.target.value)}
+            />
+          </div>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))',
+              gap: 12,
+            }}
+          >
+            {BOARD_OPTIONS.filter(
+              (b) =>
+                !boardFilter.trim() ||
+                b.name.toLowerCase().includes(boardFilter.toLowerCase()) ||
+                b.mcu.toLowerCase().includes(boardFilter.toLowerCase())
+            ).map((opt) => {
+              const isSel = selectedBoard === opt.key;
+              return (
+                <button
+                  key={opt.key}
+                  onClick={() => {
+                    setSelectedBoard(opt.key);
+                    setProjectName(opt.defaultProjectName);
+                    setHomeTab('home');
+                  }}
+                  style={{
+                    textAlign: 'left',
+                    padding: 12,
+                    borderRadius: 6,
+                    background: 'var(--bg-header)',
+                    border: isSel ? '1px solid var(--accent)' : '1px solid var(--border)',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 6,
+                    color: 'var(--text)',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                    <span style={{ fontWeight: 600, fontSize: 12.5, color: 'var(--text-bright)' }}>{opt.name}</span>
+                    <span style={{ fontSize: 10.5, padding: '1px 6px', borderRadius: 4, background: 'var(--bg-active)', color: 'var(--accent)', fontWeight: 600 }}>
+                      {opt.voltage}
+                    </span>
+                  </div>
+                  <div style={{ fontSize: 11.5, color: 'var(--text-dim)' }}>{opt.mcu}</div>
+                  {isSel && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--accent)', fontWeight: 600 }}>
+                      <CheckCircle2 size={12} /> Selected
+                    </div>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </main>
+      ) : homeTab === 'templates' ? (
+        <main style={{ flex: 1, padding: '22px 28px', overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div>
+            <h2 style={{ margin: 0, fontSize: 18, color: 'var(--text-bright)' }}>Starter Templates</h2>
+            <div style={{ fontSize: 12, color: 'var(--text-dim)', marginTop: 2 }}>
+              Choose a pre-configured microcontroller &amp; circuit template to jump straight in.
+            </div>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 14 }}>
+            {[
+              { key: 'arduino_uno' as BoardTemplateKey, title: 'Arduino Uno R3 · Blink & Button', desc: 'ATmega328P with LED, 220Ω resistor, tactile push button, and pre-written sketch.ino.' },
+              { key: 'arduino_uno_r4_wifi' as BoardTemplateKey, title: 'Arduino UNO R4 WiFi · 12×8 Matrix', desc: 'Renesas RA4M1 + ESP32-S3 WiFi board with USB-C and Qwiic connector.' },
+              { key: 'esp32_devkit' as BoardTemplateKey, title: 'ESP32 DevKit v1 · 3.3V IoT Node', desc: 'Dual-core 240 MHz WiFi/BLE module ready for sensors and actuators.' },
+              { key: 'rpi_pico_w' as BoardTemplateKey, title: 'Raspberry Pi Pico W · MicroPython', desc: 'RP2040 + CYW43439 wireless board with MicroPython firmware support.' },
+              { key: 'stm32_bluepill' as BoardTemplateKey, title: 'STM32F103 Blue Pill · ARM Cortex-M3', desc: '72 MHz STM32 starter layout for high-speed GPIO and PWM.' },
+              { key: 'blank' as BoardTemplateKey, title: 'Blank Schematic & PCB', desc: 'Empty 100×85 mm sheet for custom analog/digital circuits or breadboard prototyping.' },
+            ].map((tpl) => {
+              const opt = BOARD_OPTIONS.find((b) => b.key === tpl.key);
+              return (
+                <div
+                  key={tpl.key}
+                  className="adobe-home-section"
+                  style={{ justifyContent: 'space-between', gap: 10 }}
+                >
+                  <div>
+                    <div style={{ fontWeight: 600, fontSize: 13.5, color: 'var(--text-bright)', marginBottom: 4 }}>
+                      {tpl.title}
+                    </div>
+                    <div style={{ fontSize: 12, color: 'var(--text-dim)', lineHeight: 1.45 }}>{tpl.desc}</div>
+                  </div>
+                  <button
+                    className="adobe-pill-primary"
+                    onClick={() => {
+                      setSelectedBoard(tpl.key);
+                      if (opt) setProjectName(opt.defaultProjectName);
+                      setHomeTab('home');
+                    }}
+                  >
+                    Use Template
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </main>
+      ) : homeTab === 'shortcuts' ? (
+        <main style={{ flex: 1, padding: '22px 28px', overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div>
+            <h2 style={{ margin: 0, fontSize: 18, color: 'var(--text-bright)' }}>Keyboard Shortcuts &amp; Quick Guide</h2>
+            <div style={{ fontSize: 12, color: 'var(--text-dim)', marginTop: 2 }}>
+              Essential shortcuts for fast schematic capture, wiring, and PCB layout.
+            </div>
+          </div>
+          <div className="adobe-home-section" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 10 }}>
+            {[
+              ['R', 'Rotate selected component 90° CW'],
+              ['M', 'Mirror / flip selected component horizontally'],
+              ['W', 'Wire tool (Schematic) / Route trace (PCB)'],
+              ['L', 'Lasso select for multi-component move/delete'],
+              ['P', 'Voltage & logic probe tool'],
+              ['V / Esc', 'Return to Select mode & cancel placement'],
+              ['Ctrl + Z / Ctrl + Y', 'Undo / Redo schematic & PCB edits'],
+              ['Ctrl + D', 'Duplicate selected component'],
+              ['Ctrl + Scroll', 'Zoom in / out at cursor position'],
+              ['Right-Click + Drag', 'Pan around the workspace canvas'],
+              ['Delete / Backspace', 'Delete selected component or wire'],
+              ['Ctrl + S', 'Save project to disk'],
+            ].map(([key, desc]) => (
+              <div
+                key={key}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                  padding: '8px 10px',
+                  borderRadius: 6,
+                  background: 'var(--bg-dock)',
+                  border: '1px solid var(--border-subtle)',
+                  fontSize: 12,
+                }}
+              >
+                <span style={{ color: 'var(--text)' }}>{desc}</span>
+                <kbd
+                  style={{
+                    padding: '2px 7px',
+                    borderRadius: 4,
+                    background: 'var(--bg-header)',
+                    border: '1px solid var(--border-strong)',
+                    fontFamily: 'var(--mono)',
+                    fontSize: 11,
+                    color: 'var(--text-bright)',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {key}
+                </kbd>
+              </div>
+            ))}
+          </div>
+        </main>
+      ) : (
       <main
         style={{
           flex: 1,
@@ -483,6 +715,7 @@ export const StartPage: React.FC<StartPageProps> = ({
           </section>
         </div>
       </main>
+      )}
     </div>
   );
 };

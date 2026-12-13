@@ -2,11 +2,13 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity,
   ArrowDownToLine,
+  BarChart3,
   Calculator,
   Camera,
   ChevronDown,
   ChevronRight,
   Code2,
+  Compass,
   CopyPlus,
   Cpu,
   Download,
@@ -15,13 +17,13 @@ import {
   Files,
   FlipHorizontal2,
   Folder,
+  GitBranch,
   Grid,
   Lasso,
   Layers,
   ListChecks,
   Magnet,
   Maximize2,
-  Moon,
   MousePointer,
   PanelRightClose,
   Pause,
@@ -34,7 +36,7 @@ import {
   Ruler,
   Save,
   Settings,
-  Sun,
+  ShieldCheck,
   Trash2,
   Undo2,
   Upload,
@@ -398,19 +400,31 @@ export function App() {
     components: boolean;
     code: boolean;
     properties: boolean;
+    pinout: boolean;
+    drc: boolean;
+    analyzer: boolean;
   }>({
     components: false,
     code: false,
     properties: true,
+    pinout: false,
+    drc: false,
+    analyzer: false,
   });
   const [rightPanelWidths, setRightPanelWidths] = useState<{
     components: number;
     code: number;
     properties: number;
+    pinout: number;
+    drc: number;
+    analyzer: number;
   }>({
     components: 264,
     code: 320,
     properties: 256,
+    pinout: 264,
+    drc: 272,
+    analyzer: 264,
   });
   const [collapsedPartCats, setCollapsedPartCats] = useState<Record<string, boolean>>({});
   const [taskbarPartsOpen, setTaskbarPartsOpen] = useState(false);
@@ -896,7 +910,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [project, viewMode, rotateSelected, deleteSelected, duplicateSelected, handleSaveProject, handleUndo, handleRedo]);
+  }, [project, viewMode, rotateSelected, mirrorSelected, deleteSelected, duplicateSelected, handleSaveProject, handleUndo, handleRedo]);
 
   useEffect(() => {
     const unsub = window.circuitCAD?.onRequestClose?.(() => {
@@ -1203,7 +1217,7 @@ export function App() {
   };
 
   const startResizeRightPanel = (
-    key: 'components' | 'code' | 'properties',
+    key: 'components' | 'code' | 'properties' | 'pinout' | 'drc' | 'analyzer',
     e: React.MouseEvent
   ) => {
     e.preventDefault();
@@ -2584,22 +2598,6 @@ export function App() {
             <div className="cad-sep" />
             <button
               className="cad-tbtn"
-              onClick={rotateSelected}
-              title="Rotate Selected 90° (R)"
-            >
-              <RotateCw size={13} /> Rotate
-            </button>
-            {viewMode === 'schematic' && (
-              <button
-                className="cad-tbtn"
-                onClick={mirrorSelected}
-                title="Mirror Selected Horizontally (M)"
-              >
-                <FlipHorizontal2 size={13} /> Mirror
-              </button>
-            )}
-            <button
-              className="cad-tbtn"
               onClick={() => setZoomAction((z) => ({ type: 'reset', seq: (z?.seq ?? 0) + 1 }))}
               title="Fit View to Canvas"
             >
@@ -2684,13 +2682,6 @@ export function App() {
               <Camera size={13} /> PNG
             </button>
           )}
-          <button
-            className="cad-tbtn"
-            onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-            title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-          >
-            {theme === 'dark' ? <Sun size={13} /> : <Moon size={13} />}
-          </button>
         </div>
         </div>
 
@@ -2841,38 +2832,44 @@ export function App() {
             </>
           )}
           <div className="adobe-tool-sep" />
-          <button className="adobe-tool-icon" title="Duplicate (Ctrl+D)" onClick={duplicateSelected}>
-            <CopyPlus size={14} />
-          </button>
-          <button className="adobe-tool-icon" title="Rotate CW 90° (R)" onClick={rotateSelected}>
-            <RotateCw size={14} />
-          </button>
-          <button
-            className="adobe-tool-icon"
-            title="Mirror / Flip Component (M)"
-            onClick={mirrorSelected}
-          >
-            <FlipHorizontal2 size={14} />
-          </button>
-          <button
-            className="adobe-tool-icon"
-            title="Rotate CCW 90°"
-            onClick={() => {
-              if (schTool === 'place') {
-                setPlacingRotation((r) => (((r + 270) % 360) as 0 | 90 | 180 | 270));
-              } else if (selectedId && viewMode === 'schematic') {
-                updateComponents((comps) =>
-                  comps.map((c) =>
-                    c.id === selectedId
-                      ? { ...c, rotation: (((c.rotation + 270) % 360) as 0 | 90 | 180 | 270) }
-                      : c
-                  )
-                );
-              }
-            }}
-          >
-            <RotateCcw size={14} />
-          </button>
+          {(selectedId || selectedIds.length > 0 || schTool === 'place') && (
+            <>
+              <button className="adobe-tool-icon" title="Duplicate (Ctrl+D)" onClick={duplicateSelected}>
+                <CopyPlus size={14} />
+              </button>
+              <button className="adobe-tool-icon" title="Rotate CW 90° (R)" onClick={rotateSelected}>
+                <RotateCw size={14} />
+              </button>
+              {viewMode === 'schematic' && (
+                <button
+                  className="adobe-tool-icon"
+                  title="Mirror / Flip Component (M)"
+                  onClick={mirrorSelected}
+                >
+                  <FlipHorizontal2 size={14} />
+                </button>
+              )}
+              <button
+                className="adobe-tool-icon"
+                title="Rotate CCW 90°"
+                onClick={() => {
+                  if (schTool === 'place') {
+                    setPlacingRotation((r) => (((r + 270) % 360) as 0 | 90 | 180 | 270));
+                  } else if (selectedId && viewMode === 'schematic') {
+                    updateComponents((comps) =>
+                      comps.map((c) =>
+                        c.id === selectedId
+                          ? { ...c, rotation: (((c.rotation + 270) % 360) as 0 | 90 | 180 | 270) }
+                          : c
+                      )
+                    );
+                  }
+                }}
+              >
+                <RotateCcw size={14} />
+              </button>
+            </>
+          )}
           <button
             className="adobe-tool-icon"
             title="Snap All Components to Grid"
@@ -3266,6 +3263,67 @@ export function App() {
           </div>
 
           <div className="cad-canvas-area">
+            {(viewMode === 'schematic' || viewMode === 'pcb') && (selectedComp || selectedIds.length > 0) && (
+              <div
+                style={{
+                  position: 'absolute',
+                  top: 10,
+                  left: '50%',
+                  transform: 'translateX(-50%)',
+                  zIndex: 30,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '4px 10px',
+                  borderRadius: 6,
+                  background: 'var(--bg-header)',
+                  border: '1px solid var(--border-strong)',
+                  boxShadow: '0 4px 14px rgba(0, 0, 0, 0.22)',
+                  fontSize: 11.5,
+                  color: 'var(--text)',
+                }}
+              >
+                <span style={{ fontWeight: 600, color: 'var(--text-bright)', marginRight: 4 }}>
+                  {selectedComp
+                    ? `${selectedComp.refDes} · ${COMPONENT_LIBRARY[selectedComp.kind]?.name ?? selectedComp.kind}`
+                    : `${selectedIds.length} selected`}
+                </span>
+                <button
+                  className="cad-tbtn"
+                  style={{ height: 24, padding: '0 7px', fontSize: 11 }}
+                  onClick={rotateSelected}
+                  title="Rotate 90° (R)"
+                >
+                  <RotateCw size={12} /> Rotate (R)
+                </button>
+                {viewMode === 'schematic' && (
+                  <button
+                    className="cad-tbtn"
+                    style={{ height: 24, padding: '0 7px', fontSize: 11 }}
+                    onClick={mirrorSelected}
+                    title="Mirror Horizontally (M)"
+                  >
+                    <FlipHorizontal2 size={12} /> Mirror (M)
+                  </button>
+                )}
+                <button
+                  className="cad-tbtn"
+                  style={{ height: 24, padding: '0 7px', fontSize: 11 }}
+                  onClick={duplicateSelected}
+                  title="Duplicate (Ctrl+D)"
+                >
+                  <CopyPlus size={12} />
+                </button>
+                <button
+                  className="cad-tbtn"
+                  style={{ height: 24, padding: '0 7px', fontSize: 11, color: 'var(--danger)' }}
+                  onClick={deleteSelected}
+                  title="Delete (Del)"
+                >
+                  <Trash2 size={12} />
+                </button>
+              </div>
+            )}
             <div key={viewMode} className="cad-view-anim">
               {viewMode === 'schematic' ? (
               <SchematicCanvas
@@ -4626,6 +4684,343 @@ export function App() {
           </>
         )}
 
+        {/* Right Panel 4: Pinout & Board Reference */}
+        {openRightPanels.pinout && (
+          <>
+            <div
+              className="cad-resize-v"
+              onMouseDown={(e) => startResizeRightPanel('pinout', e)}
+              title="Drag to resize Pinout panel"
+            />
+            <aside
+              className="cad-dock-right"
+              style={{ width: rightPanelWidths.pinout, minWidth: 210 }}
+            >
+              <div className="cad-dock-header" style={{ padding: '0 8px', justifyContent: 'space-between' }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                  <Compass size={12} /> PINOUT GUIDE
+                </span>
+                <button
+                  className="adobe-tool-icon"
+                  style={{ width: 20, height: 20 }}
+                  title="Close Pinout Guide"
+                  onClick={() => setOpenRightPanels((p) => ({ ...p, pinout: false }))}
+                >
+                  <X size={11} />
+                </button>
+              </div>
+              <div className="cad-dock-body" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {(() => {
+                  const targetComp =
+                    selectedComp ??
+                    project.components.find((c) => COMPONENT_LIBRARY[c.kind]?.category === 'MCU') ??
+                    project.components[0] ??
+                    null;
+                  if (!targetComp) {
+                    return (
+                      <div style={{ fontSize: 11.5, color: 'var(--text-dim)' }}>
+                        Place or select a board/component to inspect its pins and live voltages.
+                      </div>
+                    );
+                  }
+                  const def = COMPONENT_LIBRARY[targetComp.kind];
+                  return (
+                    <>
+                      <div style={{ padding: '6px 8px', borderRadius: 4, background: 'var(--bg-dock)', border: '1px solid var(--border-subtle)' }}>
+                        <div style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-bright)' }}>
+                          {targetComp.refDes} · {def?.name ?? targetComp.kind}
+                        </div>
+                        <div style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 2 }}>
+                          {def?.pins.length ?? 0} pins · Rotation {targetComp.rotation}°
+                        </div>
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                        {(def?.pins ?? []).map((pin) => {
+                          const pinKey = `${targetComp.id}:${pin.id}`;
+                          const net = nets.find((n) => n.pins.some((p) => p.componentId === targetComp.id && p.pinId === pin.id));
+                          const v = sim.pinVoltages?.[pinKey] ?? (net ? sim.netVoltages[net.name] : undefined);
+                          return (
+                            <div
+                              key={pin.id}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: 6,
+                                padding: '4px 7px',
+                                borderRadius: 4,
+                                background: 'var(--bg-header)',
+                                border: '1px solid var(--border-subtle)',
+                                fontSize: 11,
+                              }}
+                            >
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                                <span style={{ fontFamily: 'var(--mono)', fontWeight: 600, color: 'var(--text-bright)' }}>
+                                  {pin.name}
+                                </span>
+                                <span style={{ fontSize: 10, color: 'var(--text-dim)' }}>
+                                  {pin.direction}
+                                </span>
+                              </div>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+                                <span style={{ fontSize: 10, color: net ? 'var(--accent)' : 'var(--text-dim)', fontFamily: 'var(--mono)' }}>
+                                  {net ? net.name : 'NC'}
+                                </span>
+                                {v !== undefined && (
+                                  <span style={{ fontSize: 10, fontFamily: 'var(--mono)', color: 'var(--text-bright)', fontWeight: 600 }}>
+                                    {v.toFixed(2)}V
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </>
+                  );
+                })()}
+              </div>
+            </aside>
+          </>
+        )}
+
+        {/* Right Panel 5: DRC & Netlist Inspector */}
+        {openRightPanels.drc && (
+          <>
+            <div
+              className="cad-resize-v"
+              onMouseDown={(e) => startResizeRightPanel('drc', e)}
+              title="Drag to resize DRC & Netlist panel"
+            />
+            <aside
+              className="cad-dock-right"
+              style={{ width: rightPanelWidths.drc, minWidth: 210 }}
+            >
+              <div className="cad-dock-header" style={{ padding: '0 8px', justifyContent: 'space-between' }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                  <ShieldCheck size={12} /> DRC &amp; NETLIST
+                </span>
+                <button
+                  className="adobe-tool-icon"
+                  style={{ width: 20, height: 20 }}
+                  title="Close DRC & Netlist"
+                  onClick={() => setOpenRightPanels((p) => ({ ...p, drc: false }))}
+                >
+                  <X size={11} />
+                </button>
+              </div>
+              <div className="cad-dock-body" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                  <div style={{ padding: '6px 8px', borderRadius: 4, background: 'var(--bg-dock)', border: '1px solid var(--border-subtle)' }}>
+                    <div style={{ fontSize: 10, color: 'var(--text-dim)' }}>PCB DRC Errors</div>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: drcViolations.length > 0 ? 'var(--danger)' : 'var(--accent)' }}>
+                      {drcViolations.length}
+                    </div>
+                  </div>
+                  <div style={{ padding: '6px 8px', borderRadius: 4, background: 'var(--bg-dock)', border: '1px solid var(--border-subtle)' }}>
+                    <div style={{ fontSize: 10, color: 'var(--text-dim)' }}>Unrouted Nets</div>
+                    <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-bright)' }}>
+                      {ratsnest.length}
+                    </div>
+                  </div>
+                </div>
+
+                {drcViolations.length > 0 && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--danger)' }}>DRC VIOLATIONS</div>
+                    {drcViolations.slice(0, 12).map((v, idx) => (
+                      <div
+                        key={idx}
+                        style={{
+                          fontSize: 11,
+                          padding: '5px 7px',
+                          borderRadius: 4,
+                          background: 'var(--bg-header)',
+                          border: '1px solid var(--danger)',
+                          color: 'var(--text)',
+                        }}
+                      >
+                        {v.message}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text-dim)', display: 'flex', alignItems: 'center', gap: 5 }}>
+                    <GitBranch size={11} /> ACTIVE NETS ({nets.length})
+                  </div>
+                  {nets.length === 0 ? (
+                    <div style={{ fontSize: 11, color: 'var(--text-dim)' }}>
+                      No connected nets yet. Use the Wire tool (W) to connect pins.
+                    </div>
+                  ) : (
+                    nets.map((n) => (
+                      <div
+                        key={n.name}
+                        style={{
+                          padding: '5px 7px',
+                          borderRadius: 4,
+                          background: 'var(--bg-header)',
+                          border: '1px solid var(--border-subtle)',
+                          fontSize: 11,
+                        }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 600, color: 'var(--text-bright)' }}>
+                          <span style={{ fontFamily: 'var(--mono)' }}>{n.name}</span>
+                          <span style={{ fontSize: 10, color: 'var(--text-dim)' }}>{n.pins.length} pins</span>
+                        </div>
+                        <div style={{ fontSize: 10, color: 'var(--text-dim)', marginTop: 2, fontFamily: 'var(--mono)' }}>
+                          {n.pins
+                            .map((p) => `${p.refDes}.${p.pinName}`)
+                            .join(' · ')}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </aside>
+          </>
+        )}
+
+        {/* Right Panel 6: Power & Signal Analyzer */}
+        {openRightPanels.analyzer && (
+          <>
+            <div
+              className="cad-resize-v"
+              onMouseDown={(e) => startResizeRightPanel('analyzer', e)}
+              title="Drag to resize Analyzer panel"
+            />
+            <aside
+              className="cad-dock-right"
+              style={{ width: rightPanelWidths.analyzer, minWidth: 210 }}
+            >
+              <div className="cad-dock-header" style={{ padding: '0 8px', justifyContent: 'space-between' }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                  <BarChart3 size={12} /> SIGNAL ANALYZER
+                </span>
+                <button
+                  className="adobe-tool-icon"
+                  style={{ width: 20, height: 20 }}
+                  title="Close Signal Analyzer"
+                  onClick={() => setOpenRightPanels((p) => ({ ...p, analyzer: false }))}
+                >
+                  <X size={11} />
+                </button>
+              </div>
+              <div className="cad-dock-body" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+                  <div style={{ padding: '6px 8px', borderRadius: 4, background: 'var(--bg-dock)', border: '1px solid var(--border-subtle)' }}>
+                    <div style={{ fontSize: 10, color: 'var(--text-dim)' }}>Sim Time</div>
+                    <div style={{ fontSize: 13, fontWeight: 700, fontFamily: 'var(--mono)', color: 'var(--text-bright)' }}>
+                      {sim.simTimeMs} ms
+                    </div>
+                  </div>
+                  <div style={{ padding: '6px 8px', borderRadius: 4, background: 'var(--bg-dock)', border: '1px solid var(--border-subtle)' }}>
+                    <div style={{ fontSize: 10, color: 'var(--text-dim)' }}>Total Power</div>
+                    <div style={{ fontSize: 13, fontWeight: 700, fontFamily: 'var(--mono)', color: 'var(--accent)' }}>
+                      {Object.values(sim.componentPowerMw).reduce((a, b) => a + b, 0).toFixed(1)} mW
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <button
+                    className={`cad-tbtn ${showNodeVoltages ? 'active' : ''}`}
+                    style={{ flex: 1, justifyContent: 'center', fontSize: 11 }}
+                    onClick={() => setShowNodeVoltages((v) => !v)}
+                  >
+                    <Activity size={12} /> {showNodeVoltages ? 'Hide Voltages' : 'Show Voltages'}
+                  </button>
+                  <button
+                    className="cad-tbtn"
+                    style={{ fontSize: 11 }}
+                    onClick={() => setPinnedProbes([])}
+                    disabled={pinnedProbes.length === 0}
+                  >
+                    Clear Probes
+                  </button>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text-dim)' }}>
+                    PINNED PROBES ({pinnedProbes.length})
+                  </div>
+                  {pinnedProbes.length === 0 ? (
+                    <div style={{ fontSize: 11, color: 'var(--text-dim)' }}>
+                      Select the Probe tool (P) and click any pin on the schematic to monitor its voltage here.
+                    </div>
+                  ) : (
+                    pinnedProbes.map((probe) => (
+                      <div
+                        key={probe.label}
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          padding: '5px 7px',
+                          borderRadius: 4,
+                          background: 'var(--bg-header)',
+                          border: '1px solid var(--border-subtle)',
+                          fontSize: 11,
+                          fontFamily: 'var(--mono)',
+                        }}
+                      >
+                        <span style={{ color: 'var(--text-bright)' }}>{probe.label}</span>
+                        <span style={{ color: 'var(--accent)', fontWeight: 600 }}>
+                          {probe.lastV !== undefined ? `${probe.lastV.toFixed(2)} V` : '—'}
+                        </span>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text-dim)' }}>
+                    COMPONENT TELEMETRY
+                  </div>
+                  {project.components.map((c) => {
+                    const led = sim.ledBrightness[c.id];
+                    const buzzer = sim.buzzerActive[c.id];
+                    const motor = sim.motorSpeed[c.id];
+                    const statusText =
+                      led !== undefined
+                        ? `Brightness ${(led * 100).toFixed(0)}%`
+                        : buzzer !== undefined
+                        ? buzzer
+                          ? 'Active'
+                          : 'Silent'
+                        : motor !== undefined
+                        ? `${motor.toFixed(0)} RPM`
+                        : `${c.props.value ?? COMPONENT_LIBRARY[c.kind]?.category ?? 'Part'}`;
+                    return (
+                      <div
+                        key={c.id}
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          padding: '4px 7px',
+                          borderRadius: 4,
+                          background: 'var(--bg-header)',
+                          border: '1px solid var(--border-subtle)',
+                          fontSize: 11,
+                        }}
+                      >
+                        <span style={{ fontWeight: 600, color: 'var(--text-bright)' }}>{c.refDes}</span>
+                        <span style={{ color: 'var(--text-dim)', fontFamily: 'var(--mono)', fontSize: 10.5 }}>
+                          {statusText}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </aside>
+          </>
+        )}
+
         {/* Rightmost Vertical Category Rail (matches Left Tool Strip) */}
         <aside
           className="adobe-tool-rail"
@@ -4652,14 +5047,48 @@ export function App() {
           >
             <ListChecks size={15} />
           </button>
-          {(openRightPanels.components || openRightPanels.code || openRightPanels.properties) && (
+          <div className="adobe-tool-sep" />
+          <button
+            className={`adobe-tool-icon ${openRightPanels.pinout ? 'active' : ''}`}
+            title="Pinout & Board Guide"
+            onClick={() => setOpenRightPanels((p) => ({ ...p, pinout: !p.pinout }))}
+          >
+            <Compass size={15} />
+          </button>
+          <button
+            className={`adobe-tool-icon ${openRightPanels.drc ? 'active' : ''}`}
+            title="DRC & Netlist Inspector"
+            onClick={() => setOpenRightPanels((p) => ({ ...p, drc: !p.drc }))}
+          >
+            <ShieldCheck size={15} />
+          </button>
+          <button
+            className={`adobe-tool-icon ${openRightPanels.analyzer ? 'active' : ''}`}
+            title="Power & Signal Analyzer"
+            onClick={() => setOpenRightPanels((p) => ({ ...p, analyzer: !p.analyzer }))}
+          >
+            <BarChart3 size={15} />
+          </button>
+          {(openRightPanels.components ||
+            openRightPanels.code ||
+            openRightPanels.properties ||
+            openRightPanels.pinout ||
+            openRightPanels.drc ||
+            openRightPanels.analyzer) && (
             <>
               <div className="adobe-tool-sep" />
               <button
                 className="adobe-tool-icon"
                 title="Collapse All Right Panels"
                 onClick={() =>
-                  setOpenRightPanels({ components: false, code: false, properties: false })
+                  setOpenRightPanels({
+                    components: false,
+                    code: false,
+                    properties: false,
+                    pinout: false,
+                    drc: false,
+                    analyzer: false,
+                  })
                 }
               >
                 <PanelRightClose size={14} />
