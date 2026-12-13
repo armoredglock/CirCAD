@@ -136,7 +136,11 @@ export function solveCircuit(
       comp.kind === 'arduino_nano' ||
       comp.kind === 'arduino_nano_every' ||
       comp.kind === 'arduino_mega' ||
-      comp.kind === 'arduino_leonardo'
+      comp.kind === 'arduino_leonardo' ||
+      comp.kind === 'arduino_uno_r4_minima' ||
+      comp.kind === 'arduino_uno_r4_wifi' ||
+      comp.kind === 'arduino_uno_r4_minima_in' ||
+      comp.kind === 'arduino_uno_r4_wifi_in'
     ) {
       const gnd = getNet(comp.id, 'GND1');
       const v5 = getNet(comp.id, '5V');

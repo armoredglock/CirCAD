@@ -110,9 +110,21 @@ export function drawMcuBoardDiagram(
       ctx.strokeRect(cx - 24, cy + 23, 102, 28);
     }
 
-    // 16MHz Crystal
+    // 16MHz Crystal & ICSP 2x3 header + TX/RX/ON LEDs
     ctx.fillStyle = '#cbd5e1';
     ctx.fillRect(px + 74, py + 76, 26, 11);
+    ctx.fillStyle = '#18181b';
+    ctx.fillRect(px + pw - 34, cy - 12, 18, 26);
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 2; c++) {
+        ctx.fillStyle = '#eab308';
+        ctx.beginPath();
+        ctx.arc(px + pw - 29 + c * 8, cy - 7 + r * 8, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.fillStyle = '#22c55e';
+    ctx.fillRect(px + pw - 52, py + 46, 6, 4);
 
     // Onboard L (D13) LED
     const d13On = Boolean(pinStates?.D13);
@@ -131,6 +143,146 @@ export function drawMcuBoardDiagram(
     ctx.font = '10px Consolas, monospace';
     ctx.fillStyle = '#e2e8f0';
     ctx.fillText(refDes, cx + 14, cy + 8);
+  } else if (
+    kind === 'arduino_uno_r4_minima' ||
+    kind === 'arduino_uno_r4_wifi' ||
+    kind === 'arduino_uno_r4_minima_in' ||
+    kind === 'arduino_uno_r4_wifi_in'
+  ) {
+    const isWifi = kind === 'arduino_uno_r4_wifi' || kind === 'arduino_uno_r4_wifi_in';
+    const isIndia = kind === 'arduino_uno_r4_minima_in' || kind === 'arduino_uno_r4_wifi_in';
+
+    // Authentic Arduino UNO R4 Teal PCB with notched right edge
+    ctx.fillStyle = '#00707a';
+    ctx.strokeStyle = isSelected ? selStroke : '#004e56';
+    ctx.lineWidth = isSelected ? 2.6 : 1.5;
+    ctx.beginPath();
+    ctx.moveTo(px + 8, py + 6);
+    ctx.lineTo(px + pw - 16, py + 6);
+    ctx.lineTo(px + pw - 6, py + 16);
+    ctx.lineTo(px + pw - 6, py + ph - 18);
+    ctx.lineTo(px + pw - 16, py + ph - 6);
+    ctx.lineTo(px + 8, py + ph - 6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Mounting holes
+    drawMountingHole(ctx, px + 22, py + 18);
+    drawMountingHole(ctx, px + pw - 22, py + 22);
+    drawMountingHole(ctx, px + 22, py + ph - 18);
+    drawMountingHole(ctx, px + pw - 22, py + ph - 22);
+
+    // Black female header strips (top & bottom)
+    ctx.fillStyle = '#18181b';
+    ctx.fillRect(px + 38, py + 6, pw - 74, 16);
+    ctx.fillRect(px + 62, py + ph - 22, pw - 96, 16);
+
+    // USB-C Silver Receptacle (sleek rounded)
+    ctx.fillStyle = '#e2e8f0';
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.roundRect(px - 2, py + 36, 26, 22, 5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#334155';
+    ctx.beginPath();
+    ctx.roundRect(px + 3, py + 43, 14, 8, 3);
+    ctx.fill();
+
+    // DC Barrel Jack (bottom-left)
+    ctx.fillStyle = '#18181b';
+    ctx.fillRect(px, py + ph - 50, 42, 30);
+    ctx.strokeStyle = '#3f3f46';
+    ctx.strokeRect(px, py + ph - 50, 42, 30);
+
+    // White/Gold Reset Button
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(px + 32, py + 25, 13, 13);
+    ctx.fillStyle = '#d4a843';
+    ctx.beginPath();
+    ctx.arc(px + 38.5, py + 31.5, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Renesas RA4M1 LQFP-64 Arm Cortex-M4 IC
+    const mcuX = isWifi ? cx - 44 : cx - 10;
+    const mcuY = cy + 6;
+    ctx.fillStyle = '#18181b';
+    ctx.fillRect(mcuX - 18, mcuY - 18, 36, 36);
+    ctx.strokeStyle = '#64748b';
+    ctx.strokeRect(mcuX - 18, mcuY - 18, 36, 36);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = 'bold 7.5px Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('RA4M1', mcuX, mcuY + 3);
+
+    if (isWifi) {
+      // ESP32-S3-MINI-1 RF Shield Can
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(px + 56, py + 26, 34, 28);
+      ctx.strokeStyle = '#64748b';
+      ctx.strokeRect(px + 56, py + 26, 34, 28);
+      ctx.fillStyle = '#1e293b';
+      ctx.font = 'bold 6.5px Consolas, monospace';
+      ctx.fillText('ESP32-S3', px + 73, py + 42);
+
+      // 12x8 Red LED Matrix (iconic UNO R4 WiFi feature)
+      const matX = cx + 8;
+      const matY = cy - 26;
+      const matW = 72;
+      const matH = 44;
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(matX, matY, matW, matH);
+      ctx.strokeStyle = '#334155';
+      ctx.strokeRect(matX, matY, matW, matH);
+
+      const active = Boolean(pinStates?.D13);
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 12; c++) {
+          const lit =
+            active &&
+            ((r === 1 && (c === 2 || c === 3 || c === 8 || c === 9)) ||
+              (r === 2 && (c >= 1 && c <= 4 || c >= 7 && c <= 10)) ||
+              (r === 3 && c >= 1 && c <= 10) ||
+              (r === 4 && c >= 2 && c <= 9) ||
+              (r === 5 && c >= 3 && c <= 8) ||
+              (r === 6 && c >= 4 && c <= 7) ||
+              (r === 7 && (c === 5 || c === 6)));
+          ctx.fillStyle = lit ? '#ff2d2d' : '#3f1515';
+          ctx.fillRect(matX + 4 + c * 5.5, matY + 4 + r * 4.8, 3.2, 2.8);
+        }
+      }
+
+      // Qwiic 4-pin JST-SH connector on right
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(px + pw - 24, cy - 10, 14, 20);
+      ctx.strokeStyle = '#94a3b8';
+      ctx.strokeRect(px + pw - 24, cy - 10, 14, 20);
+    }
+
+    // Power & L (D13) LEDs
+    ctx.fillStyle = '#22c55e';
+    ctx.fillRect(px + pw - 48, py + 32, 6, 4);
+    ctx.fillStyle = pinStates?.D13 ? '#facc15' : '#713f12';
+    ctx.fillRect(px + pw - 48, py + 42, 7, 4);
+
+    // Silkscreen Labels & Origin Badge
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 11px Segoe UI, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(
+      isWifi ? 'ARDUINO UNO R4 WIFI' : 'ARDUINO UNO R4 MINIMA',
+      cx + 12,
+      py + ph - 34
+    );
+    ctx.font = 'bold 8.5px Consolas, monospace';
+    ctx.fillStyle = isIndia ? '#fde047' : '#cbd5e1';
+    ctx.fillText(
+      `${refDes} · ${isIndia ? 'MADE IN INDIA' : 'MADE IN ITALY'}`,
+      cx + 12,
+      py + ph - 24
+    );
   } else if (kind === 'arduino_nano' || kind === 'arduino_nano_every') {
     const isEvery = kind === 'arduino_nano_every';
     // Slim Blue PCB (or Deep Teal for Nano Every)

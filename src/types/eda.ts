@@ -6,6 +6,10 @@ export type Point = {
 export type ComponentKind =
   // 20 Microcontroller Boards & Variants
   | 'arduino_uno'
+  | 'arduino_uno_r4_minima'
+  | 'arduino_uno_r4_wifi'
+  | 'arduino_uno_r4_minima_in'
+  | 'arduino_uno_r4_wifi_in'
   | 'arduino_nano'
   | 'arduino_nano_every'
   | 'arduino_mega'

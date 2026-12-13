@@ -378,6 +378,10 @@ export function stepSketchRuntime(
     comp.kind === 'arduino_mega' ||
     comp.kind === 'arduino_leonardo' ||
     comp.kind === 'arduino_pro_mini' ||
+    comp.kind === 'arduino_uno_r4_minima' ||
+    comp.kind === 'arduino_uno_r4_wifi' ||
+    comp.kind === 'arduino_uno_r4_minima_in' ||
+    comp.kind === 'arduino_uno_r4_wifi_in' ||
     comp.kind === 'attiny85'
       ? 5.0
       : 3.3;

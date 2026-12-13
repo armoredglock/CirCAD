@@ -24,24 +24,32 @@
 
 [data-theme='dark'] {
   color-scheme: dark;
-  --bg-canvas: #1e1e1e;
-  --bg-dock: #252526;
+  accent-color: #3794ff;
+  --bg-canvas: #181818;
+  --bg-dock: #1e1e1e;
   --bg-header: #252526;
-  --bg-toolbar: #2d2d2d;
-  --bg-hover: #2a2d2e;
+  --bg-toolbar: #2d2d30;
+  --bg-hover: #323236;
   --bg-active: #094771;
-  --bg-input: #1e1e1e;
-  --border: #3c3c3c;
-  --border-subtle: #2d2d2d;
-  --text: #cccccc;
+  --bg-input: #1b1b1c;
+  --border: #333337;
+  --border-subtle: #2b2b2e;
+  --text: #d4d4d4;
   --text-bright: #ffffff;
-  --text-dim: #858585;
+  --text-dim: #8c8c94;
   --accent: #3794ff;
   --accent-hover: #4fa6ff;
   --text-active: #ffffff;
   --green: #4ec9b0;
   --red: #f48771;
   --amber: #cca700;
+}
+
+[data-theme='dark'] ::-webkit-scrollbar-thumb {
+  background: #424247;
+}
+[data-theme='dark'] ::-webkit-scrollbar-thumb:hover {
+  background: #5a5a62;
 }
 
 [data-theme='dark'] .tok-kw { color: #569cd6; }

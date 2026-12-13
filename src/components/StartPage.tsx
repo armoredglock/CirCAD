@@ -16,6 +16,10 @@ import {
 
 export type BoardTemplateKey =
   | 'arduino_uno'
+  | 'arduino_uno_r4_minima'
+  | 'arduino_uno_r4_wifi'
+  | 'arduino_uno_r4_minima_in'
+  | 'arduino_uno_r4_wifi_in'
   | 'arduino_nano'
   | 'arduino_nano_every'
   | 'arduino_mega'
@@ -47,6 +51,10 @@ interface BoardOption {
 
 const BOARD_OPTIONS: BoardOption[] = [
   { key: 'arduino_uno', name: 'Arduino Uno R3', mcu: 'ATmega328P · 16 MHz', voltage: '5V', defaultProjectName: 'Arduino_Uno_v1' },
+  { key: 'arduino_uno_r4_minima', name: 'Arduino UNO R4 Minima (Global)', mcu: 'RA4M1 Cortex-M4 · 48 MHz · USB-C', voltage: '5V', defaultProjectName: 'UNO_R4_Minima_v1' },
+  { key: 'arduino_uno_r4_wifi', name: 'Arduino UNO R4 WiFi (Global)', mcu: 'RA4M1 + ESP32-S3 + 12x8 Matrix', voltage: '5V', defaultProjectName: 'UNO_R4_WiFi_v1' },
+  { key: 'arduino_uno_r4_minima_in', name: 'Arduino UNO R4 Minima (Made in India)', mcu: 'RA4M1 Cortex-M4 · Made in India', voltage: '5V', defaultProjectName: 'UNO_R4_Minima_IN_v1' },
+  { key: 'arduino_uno_r4_wifi_in', name: 'Arduino UNO R4 WiFi (Made in India)', mcu: 'RA4M1 + ESP32-S3 · Made in India', voltage: '5V', defaultProjectName: 'UNO_R4_WiFi_IN_v1' },
   { key: 'arduino_nano', name: 'Arduino Nano', mcu: 'ATmega328P · DIP-30', voltage: '5V', defaultProjectName: 'Arduino_Nano_v1' },
   { key: 'arduino_nano_every', name: 'Arduino Nano Every', mcu: 'ATmega4809 · 20 MHz', voltage: '5V', defaultProjectName: 'Nano_Every_v1' },
   { key: 'arduino_mega', name: 'Arduino Mega 2560', mcu: 'ATmega2560 · 16 MHz', voltage: '5V', defaultProjectName: 'Arduino_Mega_v1' },

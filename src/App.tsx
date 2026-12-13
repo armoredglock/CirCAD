@@ -121,6 +121,10 @@ const COMPONENT_GROUPS: Array<{ label: string; items: ComponentKind[] }> = [
     label: 'Boards & MCUs',
     items: [
       'arduino_uno',
+      'arduino_uno_r4_minima',
+      'arduino_uno_r4_wifi',
+      'arduino_uno_r4_minima_in',
+      'arduino_uno_r4_wifi_in',
       'arduino_nano',
       'arduino_nano_every',
       'arduino_mega',
@@ -236,6 +240,10 @@ const COMPONENT_GROUPS: Array<{ label: string; items: ComponentKind[] }> = [
 
 const COMPONENT_ALIASES: Partial<Record<ComponentKind, string>> = {
   arduino_uno: 'atmega328 avr board',
+  arduino_uno_r4_minima: 'renesas ra4m1 cortex m4 usb-c 48mhz uno r4',
+  arduino_uno_r4_wifi: 'renesas ra4m1 esp32 s3 12x8 led matrix qwiic usb-c uno r4',
+  arduino_uno_r4_minima_in: 'indian made in india renesas ra4m1 uno r4 minima',
+  arduino_uno_r4_wifi_in: 'indian made in india renesas ra4m1 esp32 s3 led matrix uno r4 wifi',
   esp32_devkit: 'wifi bluetooth ble iot',
   esp8266_nodemcu: 'wifi iot',
   rpi_pico: 'rp2040 raspberry',
@@ -2620,6 +2628,22 @@ export function App() {
           >
             <ListChecks size={13} /> BOM
           </button>
+          {(viewMode === 'schematic' || viewMode === 'pcb') && (
+            <button
+              className="cad-tbtn"
+              onClick={() => {
+                const canvas = document.querySelector('.cad-canvas-area canvas') as HTMLCanvasElement | null;
+                if (!canvas) return;
+                const a = document.createElement('a');
+                a.href = canvas.toDataURL('image/png');
+                a.download = `${project.name.replace(/\s+/g, '_')}_${viewMode}.png`;
+                a.click();
+              }}
+              title="Export Canvas as PNG Image"
+            >
+              <Camera size={13} /> PNG
+            </button>
+          )}
           <button
             className="cad-tbtn"
             onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
@@ -4444,62 +4468,88 @@ export function App() {
               </div>
             )}
 
-            <div className="cad-group-label">Board Size (mm)</div>
-            <table className="cad-prop-table">
-              <tbody>
-                <tr>
-                  <td>Width (mm)</td>
-                  <td>
-                    <input
-                      type="number"
-                      min={10}
-                      max={500}
-                      className="cad-input"
-                      style={{ width: '100%' }}
-                      value={project.pcb.board.widthMm}
-                      onChange={(e) => {
-                        const raw = Number(e.target.value);
-                        if (!Number.isFinite(raw)) return;
+            {viewMode === 'pcb' && (
+              <>
+                <div className="cad-group-label">PCB Board Size (mm)</div>
+                <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 6 }}>
+                  {[
+                    ['100×85', 100, 85],
+                    ['Uno (68.6×53.4)', 68.6, 53.4],
+                    ['50×50', 50, 50],
+                    ['160×100', 160, 100],
+                  ].map(([lbl, bw, bh]) => (
+                    <button
+                      key={String(lbl)}
+                      className="cad-tbtn"
+                      style={{ height: 22, padding: '0 6px', fontSize: 10.5 }}
+                      onClick={() =>
                         updateProject((p) => ({
                           ...p,
-                          pcb: {
-                            ...p.pcb,
-                            board: { ...p.pcb.board, widthMm: Math.max(10, Math.min(500, raw)) },
-                          },
-                        }));
-                      }}
-                    />
-                  </td>
-                </tr>
-                <tr>
-                  <td>Height (mm)</td>
-                  <td>
-                    <input
-                      type="number"
-                      min={10}
-                      max={500}
-                      className="cad-input"
-                      style={{ width: '100%' }}
-                      value={project.pcb.board.heightMm}
-                      onChange={(e) => {
-                        const raw = Number(e.target.value);
-                        if (!Number.isFinite(raw)) return;
-                        updateProject((p) => ({
-                          ...p,
-                          pcb: {
-                            ...p.pcb,
-                            board: {
-                              ...p.pcb.board,
-                              heightMm: Math.max(10, Math.min(500, raw)),
-                            },
-                          },
-                        }));
-                      }}
-                    />
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+                          pcb: { ...p.pcb, board: { widthMm: Number(bw), heightMm: Number(bh) } },
+                        }))
+                      }
+                    >
+                      {lbl}
+                    </button>
+                  ))}
+                </div>
+                <table className="cad-prop-table">
+                  <tbody>
+                    <tr>
+                      <td>Width (mm)</td>
+                      <td>
+                        <input
+                          type="number"
+                          min={10}
+                          max={500}
+                          className="cad-input"
+                          style={{ width: '100%' }}
+                          value={project.pcb.board.widthMm}
+                          onChange={(e) => {
+                            const raw = Number(e.target.value);
+                            if (!Number.isFinite(raw)) return;
+                            updateProject((p) => ({
+                              ...p,
+                              pcb: {
+                                ...p.pcb,
+                                board: { ...p.pcb.board, widthMm: Math.max(10, Math.min(500, raw)) },
+                              },
+                            }));
+                          }}
+                        />
+                      </td>
+                    </tr>
+                    <tr>
+                      <td>Height (mm)</td>
+                      <td>
+                        <input
+                          type="number"
+                          min={10}
+                          max={500}
+                          className="cad-input"
+                          style={{ width: '100%' }}
+                          value={project.pcb.board.heightMm}
+                          onChange={(e) => {
+                            const raw = Number(e.target.value);
+                            if (!Number.isFinite(raw)) return;
+                            updateProject((p) => ({
+                              ...p,
+                              pcb: {
+                                ...p.pcb,
+                                board: {
+                                  ...p.pcb.board,
+                                  heightMm: Math.max(10, Math.min(500, raw)),
+                                },
+                              },
+                            }));
+                          }}
+                        />
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </>
+            )}
               </div>
             </aside>
           </>
