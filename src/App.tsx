@@ -4687,12 +4687,12 @@ export function App() {
                   <Compass size={12} /> PINOUT GUIDE
                 </span>
                 <button
-                  className="adobe-tool-icon"
-                  style={{ width: 20, height: 20 }}
-                  title="Close Pinout Guide"
+                  className="cad-tbtn"
+                  style={{ height: 22, padding: '0 5px' }}
+                  title="Collapse Pinout Guide"
                   onClick={() => setOpenRightPanels((p) => ({ ...p, pinout: false }))}
                 >
-                  <X size={11} />
+                  <X size={13} />
                 </button>
               </div>
               <div className="cad-dock-body" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -4787,12 +4787,12 @@ export function App() {
                   <ShieldCheck size={12} /> DRC &amp; NETLIST
                 </span>
                 <button
-                  className="adobe-tool-icon"
-                  style={{ width: 20, height: 20 }}
-                  title="Close DRC & Netlist"
+                  className="cad-tbtn"
+                  style={{ height: 22, padding: '0 5px' }}
+                  title="Collapse DRC & Netlist"
                   onClick={() => setOpenRightPanels((p) => ({ ...p, drc: false }))}
                 >
-                  <X size={11} />
+                  <X size={13} />
                 </button>
               </div>
               <div className="cad-dock-body" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -4887,12 +4887,12 @@ export function App() {
                   <BarChart3 size={12} /> SIGNAL ANALYZER
                 </span>
                 <button
-                  className="adobe-tool-icon"
-                  style={{ width: 20, height: 20 }}
-                  title="Close Signal Analyzer"
+                  className="cad-tbtn"
+                  style={{ height: 22, padding: '0 5px' }}
+                  title="Collapse Signal Analyzer"
                   onClick={() => setOpenRightPanels((p) => ({ ...p, analyzer: false }))}
                 >
-                  <X size={11} />
+                  <X size={13} />
                 </button>
               </div>
               <div className="cad-dock-body" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 10 }}>
