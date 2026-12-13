@@ -106,4 +106,21 @@ describe('CircuitForge Core Engines', () => {
     const solved = solveCircuit(components, nets, []);
     expect(solved.componentCurrentsMa['r1']).toBeCloseTo(5.0, 1);
   });
+
+  it('blasts an LED when high voltage is applied directly without a resistor', () => {
+    const components: SchematicComponent[] = [
+      { id: 'v1', refDes: 'VCC', kind: 'vcc', x: 0, y: 0, rotation: 0, props: { voltage: 9 } },
+      { id: 'd1', refDes: 'D1', kind: 'led', x: 4, y: 0, rotation: 0, props: { color: 'red', forwardVoltage: 2.0 } },
+      { id: 'g1', refDes: 'GND', kind: 'gnd', x: 10, y: 0, rotation: 0, props: {} },
+    ];
+    // VCC pin is at (0+1, 0+2) = (1,2), LED A at (4,1), LED K at (8,1), GND pin at (10+1, 0+0) = (11,0)
+    const wires = [
+      { id: 'w1', points: [{ x: 1, y: 2 }, { x: 4, y: 1 }] },
+      { id: 'w2', points: [{ x: 8, y: 1 }, { x: 11, y: 0 }] },
+    ];
+    const nets = extractNetlist(components, wires);
+    const solved = solveCircuit(components, nets, []);
+    expect(solved.blownComponents['d1']).toBeDefined();
+    expect(solved.ledBrightness['d1']).toBe(0);
+  });
 });

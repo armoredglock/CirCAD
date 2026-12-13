@@ -17,6 +17,7 @@ export interface SolveResult {
   netVoltages: Record<string, number>;
   pinVoltages: Record<string, number>;
   ledBrightness: Record<string, number>;
+  blownComponents: Record<string, string>;
   rgbColors: Record<string, { r: number; g: number; b: number }>;
   servoAngles: Record<string, number>;
   buzzerActive: Record<string, boolean>;
@@ -85,6 +86,7 @@ export function solveCircuit(
       netVoltages: {},
       pinVoltages: {},
       ledBrightness: {},
+      blownComponents: {},
       rgbColors: {},
       servoAngles: {},
       buzzerActive: {},
@@ -543,6 +545,7 @@ export function solveCircuit(
   });
 
   const ledBrightness: Record<string, number> = {};
+  const blownComponents: Record<string, string> = {};
   const rgbColors: Record<string, { r: number; g: number; b: number }> = {};
   const servoAngles: Record<string, number> = {};
   const buzzerActive: Record<string, boolean> = {};
@@ -596,18 +599,31 @@ export function solveCircuit(
       const currentMa = vd > vf && ledConducting.get(comp.id) ? ((vd - vf) / 25) * 1000 : 0;
       componentCurrentsMa[comp.id] = Number(currentMa.toFixed(2));
       componentPowerMw[comp.id] = Number(Math.abs(vd * currentMa).toFixed(2));
-      ledBrightness[comp.id] = Math.min(1, Math.max(0, currentMa / 15));
+      if (vd >= 3.4 || currentMa > 30) {
+        blownComponents[comp.id] = `Overcurrent (${currentMa.toFixed(0)} mA > 30 mA max)`;
+        ledBrightness[comp.id] = 0;
+      } else if (vd < -5.5) {
+        blownComponents[comp.id] = `Reverse overvoltage (${vd.toFixed(1)}V)`;
+        ledBrightness[comp.id] = 0;
+      } else {
+        ledBrightness[comp.id] = Math.min(1, Math.max(0, currentMa / 15));
+      }
     } else if (comp.kind === 'rgb_led') {
       const k = getNet(comp.id, 'K');
       const vk = k >= 0 ? voltages[k] : 0;
       const rV = (getNet(comp.id, 'R') >= 0 ? voltages[getNet(comp.id, 'R')] : 0) - vk;
       const gV = (getNet(comp.id, 'G') >= 0 ? voltages[getNet(comp.id, 'G')] : 0) - vk;
       const bV = (getNet(comp.id, 'B') >= 0 ? voltages[getNet(comp.id, 'B')] : 0) - vk;
-      rgbColors[comp.id] = {
-        r: rV > 1.8 ? 1 : 0,
-        g: gV > 1.8 ? 1 : 0,
-        b: bV > 1.8 ? 1 : 0,
-      };
+      if (rV >= 3.4 || gV >= 3.4 || bV >= 3.4) {
+        blownComponents[comp.id] = `Overvoltage (${Math.max(rV, gV, bV).toFixed(1)}V > 3.3V max)`;
+        rgbColors[comp.id] = { r: 0, g: 0, b: 0 };
+      } else {
+        rgbColors[comp.id] = {
+          r: rV > 1.8 ? 1 : 0,
+          g: gV > 1.8 ? 1 : 0,
+          b: bV > 1.8 ? 1 : 0,
+        };
+      }
     } else if (comp.kind === 'buzzer') {
       const vp = getNet(comp.id, '+') >= 0 ? voltages[getNet(comp.id, '+')] : 0;
       const vn = getNet(comp.id, '-') >= 0 ? voltages[getNet(comp.id, '-')] : 0;
@@ -676,6 +692,7 @@ export function solveCircuit(
     netVoltages,
     pinVoltages,
     ledBrightness,
+    blownComponents,
     rgbColors,
     servoAngles,
     buzzerActive,

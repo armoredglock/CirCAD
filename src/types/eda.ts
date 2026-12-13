@@ -233,6 +233,7 @@ export interface SimulationSnapshot {
   netVoltages: Record<string, number>;
   pinVoltages?: Record<string, number>;
   ledBrightness: Record<string, number>;
+  blownComponents?: Record<string, string>;
   rgbColors: Record<string, { r: number; g: number; b: number }>;
   servoAngles: Record<string, number>;
   buzzerActive: Record<string, boolean>;

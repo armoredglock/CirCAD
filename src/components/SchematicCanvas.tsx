@@ -662,7 +662,8 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
         const isLed = comp.kind === 'led';
         const colorName = String(comp.props.color ?? 'red');
         const ledHex = LED_COLORS[colorName] ?? '#e5484d';
-        const brightness = isLed && comp.id ? sim.ledBrightness[comp.id] ?? 0 : 0;
+        const blownMsg = isLed && comp.id ? sim.blownComponents?.[comp.id] : undefined;
+        const brightness = isLed && comp.id && !blownMsg ? sim.ledBrightness[comp.id] ?? 0 : 0;
 
         const pa = rotateLocalPoint(0, 1, def.width, def.height, comp.rotation);
         const pk = rotateLocalPoint(4, 1, def.width, def.height, comp.rotation);
@@ -676,8 +677,8 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
         ctx.lineTo(px + pk.x * GRID_PX, py + pk.y * GRID_PX);
         ctx.stroke();
 
-        ctx.fillStyle = brightness > 0.05 ? ledHex : '#2a2a2a';
-        ctx.strokeStyle = brightness > 0.05 ? ledHex : strokeCol;
+        ctx.fillStyle = blownMsg ? '#1e1e1e' : brightness > 0.05 ? ledHex : '#2a2a2a';
+        ctx.strokeStyle = blownMsg ? '#ff5a1f' : brightness > 0.05 ? ledHex : strokeCol;
         ctx.beginPath();
         ctx.moveTo(cx - 9, cy - 9);
         ctx.lineTo(cx - 9, cy + 9);
@@ -691,7 +692,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
         ctx.lineTo(cx + 9, cy + 9);
         ctx.stroke();
 
-        if (isLed) {
+        if (isLed && !blownMsg) {
           ctx.strokeStyle = brightness > 0.05 ? ledHex : '#858585';
           ctx.lineWidth = 1.2;
           ctx.beginPath();
@@ -702,24 +703,72 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
           ctx.stroke();
         }
 
-        ctx.fillStyle = labelCol;
-        ctx.font = '10px Consolas, monospace';
+        if (blownMsg) {
+          // Tinkercad-style overvoltage/overcurrent blast starburst & smoke
+          const spikes = 10;
+          ctx.save();
+          ctx.fillStyle = 'rgba(255, 90, 31, 0.92)';
+          ctx.strokeStyle = '#ffd166';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          for (let i = 0; i < spikes * 2; i++) {
+            const rad = i % 2 === 0 ? 18 : 8;
+            const ang = (i * Math.PI) / spikes;
+            const sx = cx + Math.cos(ang) * rad;
+            const sy = cy - 4 + Math.sin(ang) * rad;
+            if (i === 0) ctx.moveTo(sx, sy);
+            else ctx.lineTo(sx, sy);
+          }
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          // Inner yellow flash
+          ctx.fillStyle = '#fff3b0';
+          ctx.beginPath();
+          ctx.arc(cx, cy - 4, 5, 0, Math.PI * 2);
+          ctx.fill();
+          // Smoke puffs
+          ctx.fillStyle = 'rgba(130, 130, 130, 0.55)';
+          ctx.beginPath();
+          ctx.arc(cx - 7, cy - 21, 5, 0, Math.PI * 2);
+          ctx.arc(cx + 4, cy - 25, 6.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        ctx.fillStyle = blownMsg ? '#ff5a1f' : labelCol;
+        ctx.font = blownMsg ? 'bold 10px Consolas, monospace' : '10px Consolas, monospace';
         ctx.textAlign = 'center';
-        ctx.fillText(comp.refDes, cx, cy + 20);
+        ctx.fillText(blownMsg ? `${comp.refDes} BOOM!` : comp.refDes, cx, cy + 20);
       } else if (comp.kind === 'rgb_led') {
         const rgb = comp.id ? sim.rgbColors[comp.id] : undefined;
-        const r = rgb?.r ? 255 : 45;
-        const g = rgb?.g ? 255 : 45;
-        const b = rgb?.b ? 255 : 45;
+        const blownMsg = comp.id ? sim.blownComponents?.[comp.id] : undefined;
+        const r = blownMsg ? 30 : rgb?.r ? 255 : 45;
+        const g = blownMsg ? 30 : rgb?.g ? 255 : 45;
+        const b = blownMsg ? 30 : rgb?.b ? 255 : 45;
         ctx.fillStyle = `rgb(${r},${g},${b})`;
-        ctx.strokeStyle = strokeCol;
+        ctx.strokeStyle = blownMsg ? '#ff5a1f' : strokeCol;
         ctx.lineWidth = 1.5;
         ctx.fillRect(px + 10, py + 8, pw - 20, ph - 16);
         ctx.strokeRect(px + 10, py + 8, pw - 20, ph - 16);
-        ctx.fillStyle = '#e0e0e0';
-        ctx.font = '10px Consolas, monospace';
+        if (blownMsg) {
+          ctx.fillStyle = 'rgba(255, 90, 31, 0.9)';
+          ctx.beginPath();
+          for (let i = 0; i < 16; i++) {
+            const rad = i % 2 === 0 ? 16 : 7;
+            const ang = (i * Math.PI) / 8;
+            const sx = cx + Math.cos(ang) * rad;
+            const sy = cy + Math.sin(ang) * rad;
+            if (i === 0) ctx.moveTo(sx, sy);
+            else ctx.lineTo(sx, sy);
+          }
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.fillStyle = blownMsg ? '#ff5a1f' : '#e0e0e0';
+        ctx.font = blownMsg ? 'bold 10px Consolas, monospace' : '10px Consolas, monospace';
         ctx.textAlign = 'center';
-        ctx.fillText(`${comp.refDes} RGB`, cx, py + ph + 10);
+        ctx.fillText(blownMsg ? `${comp.refDes} BOOM!` : `${comp.refDes} RGB`, cx, py + ph + 10);
       } else if (comp.kind === 'buzzer') {
         const active = comp.id ? sim.buzzerActive[comp.id] : false;
         ctx.fillStyle = '#222';

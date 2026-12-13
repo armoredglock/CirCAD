@@ -104,6 +104,7 @@ const INITIAL_SIM: SimulationSnapshot = {
   netVoltages: {},
   pinVoltages: {},
   ledBrightness: {},
+  blownComponents: {},
   rgbColors: {},
   servoAngles: {},
   buzzerActive: {},
@@ -1098,6 +1099,7 @@ export function App() {
         netVoltages: solved.netVoltages,
         pinVoltages: solved.pinVoltages,
         ledBrightness: solved.ledBrightness,
+        blownComponents: solved.blownComponents,
         rgbColors: solved.rgbColors,
         servoAngles: solved.servoAngles,
         buzzerActive: solved.buzzerActive,
@@ -2666,22 +2668,6 @@ export function App() {
           >
             <ListChecks size={13} /> BOM
           </button>
-          {(viewMode === 'schematic' || viewMode === 'pcb') && (
-            <button
-              className="cad-tbtn"
-              onClick={() => {
-                const canvas = document.querySelector('.cad-canvas-area canvas') as HTMLCanvasElement | null;
-                if (!canvas) return;
-                const a = document.createElement('a');
-                a.href = canvas.toDataURL('image/png');
-                a.download = `${project.name.replace(/\s+/g, '_')}_${viewMode}.png`;
-                a.click();
-              }}
-              title="Export Canvas as PNG Image"
-            >
-              <Camera size={13} /> PNG
-            </button>
-          )}
         </div>
         </div>
 
@@ -4981,11 +4967,13 @@ export function App() {
                     COMPONENT TELEMETRY
                   </div>
                   {project.components.map((c) => {
+                    const blown = sim.blownComponents?.[c.id];
                     const led = sim.ledBrightness[c.id];
                     const buzzer = sim.buzzerActive[c.id];
                     const motor = sim.motorSpeed[c.id];
-                    const statusText =
-                      led !== undefined
+                    const statusText = blown
+                      ? `BOOM: ${blown}`
+                      : led !== undefined
                         ? `Brightness ${(led * 100).toFixed(0)}%`
                         : buzzer !== undefined
                         ? buzzer
