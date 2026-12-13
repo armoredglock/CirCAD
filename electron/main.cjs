@@ -387,9 +387,26 @@ app.whenReady().then(() => {
           ? ['.dmg', '.zip']
           : ['.AppImage', '.deb', '.tar.gz'];
       let matchedAsset = null;
-      for (const ext of extPref) {
-        matchedAsset = assets.find((a) => String(a.name || '').toLowerCase().endsWith(ext.toLowerCase()));
-        if (matchedAsset) break;
+      if (process.platform === 'darwin') {
+        matchedAsset =
+          assets.find((a) => {
+            const n = String(a.name || '').toLowerCase();
+            return n.endsWith('.dmg') && n.includes('x64');
+          }) ||
+          assets.find((a) => {
+            const n = String(a.name || '').toLowerCase();
+            return n.endsWith('.dmg') && !n.includes('arm64');
+          }) ||
+          assets.find((a) => {
+            const n = String(a.name || '').toLowerCase();
+            return n.endsWith('.zip') && !n.includes('arm64');
+          }) ||
+          null;
+      } else {
+        for (const ext of extPref) {
+          matchedAsset = assets.find((a) => String(a.name || '').toLowerCase().endsWith(ext.toLowerCase()));
+          if (matchedAsset) break;
+        }
       }
       return {
         hasUpdate,
@@ -479,10 +496,13 @@ app.whenReady().then(() => {
       if (process.platform === 'win32' && ext.toLowerCase() === '.exe') {
         const installedExe = path.join(process.env.LOCALAPPDATA || '', 'Programs', 'CirCAD', 'CirCAD.exe');
         const relaunchExe = fs.existsSync(installedExe) ? installedExe : process.execPath;
+        const safeDest = destPath.replace(/'/g, "''");
+        const safeExe = relaunchExe.replace(/'/g, "''");
         const psScript = [
           `Start-Sleep -Seconds 1`,
-          `Start-Process -FilePath '${destPath.replace(/'/g, "''")}' -ArgumentList '/S' -Wait`,
-          `if (Test-Path '${relaunchExe.replace(/'/g, "''")}') { Start-Process -FilePath '${relaunchExe.replace(/'/g, "''")}' }`,
+          `Start-Process -FilePath '${safeDest}' -ArgumentList '/S' -Wait`,
+          `Remove-Item -LiteralPath '${safeDest}' -Force -ErrorAction SilentlyContinue`,
+          `if (Test-Path '${safeExe}') { Start-Process -FilePath '${safeExe}' }`,
         ].join('; ');
         const child = spawn('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', psScript], {
           detached: true,
@@ -494,7 +514,7 @@ app.whenReady().then(() => {
       }
 
       if (process.platform === 'darwin' && ext.toLowerCase() === '.dmg') {
-        const shScript = `sleep 1; MNT=$(hdiutil attach "${destPath}" -nobrowse -quiet | awk 'END{print $NF}'); cp -Rf "$MNT/CirCAD.app" /Applications/; hdiutil detach "$MNT" -quiet; open -a /Applications/CirCAD.app`;
+        const shScript = `sleep 1; MNT=$(hdiutil attach "${destPath}" -nobrowse -quiet | awk 'END{print $NF}'); cp -Rf "$MNT/CirCAD.app" /Applications/; hdiutil detach "$MNT" -quiet; rm -f "${destPath}"; open -a /Applications/CirCAD.app`;
         const child = spawn('sh', ['-c', shScript], { detached: true, stdio: 'ignore' });
         child.unref();
         setTimeout(() => app.exit(0), 250);

@@ -38,6 +38,7 @@ export type BoardTemplateKey =
   | 'arduino_mega'
   | 'arduino_leonardo'
   | 'arduino_pro_mini'
+  | 'arduino_due'
   | 'esp32_devkit'
   | 'esp32_s3'
   | 'esp32_c3'
@@ -47,9 +48,11 @@ export type BoardTemplateKey =
   | 'rpi_pico_w'
   | 'rpi_4'
   | 'rpi_5'
+  | 'rpi_zero_2w'
   | 'teensy_41'
   | 'stm32_bluepill'
   | 'stm32_blackpill'
+  | 'stm32_nucleo'
   | 'bbc_microbit'
   | 'attiny85'
   | 'blank';
@@ -73,6 +76,7 @@ const BOARD_OPTIONS: BoardOption[] = [
   { key: 'arduino_mega', name: 'Arduino Mega 2560', mcu: 'ATmega2560 · 16 MHz', voltage: '5V', defaultProjectName: 'Arduino_Mega_v1' },
   { key: 'arduino_leonardo', name: 'Arduino Leonardo', mcu: 'ATmega32U4 · USB', voltage: '5V', defaultProjectName: 'Leonardo_v1' },
   { key: 'arduino_pro_mini', name: 'Arduino Pro Mini', mcu: 'ATmega328P · Compact', voltage: '5V', defaultProjectName: 'Pro_Mini_v1' },
+  { key: 'arduino_due', name: 'Arduino Due', mcu: 'AT91SAM3X8E Cortex-M3 · 84 MHz', voltage: '3.3V', defaultProjectName: 'Arduino_Due_v1' },
   { key: 'esp32_devkit', name: 'ESP32 DevKit v1', mcu: 'ESP32-WROOM · 240 MHz', voltage: '3.3V', defaultProjectName: 'ESP32_Node_v1' },
   { key: 'esp32_s3', name: 'ESP32-S3 DevKitC', mcu: 'Dual-Core · Dual USB-C', voltage: '3.3V', defaultProjectName: 'ESP32_S3_v1' },
   { key: 'esp32_c3', name: 'ESP32-C3 SuperMini', mcu: 'RISC-V · 160 MHz', voltage: '3.3V', defaultProjectName: 'ESP32_C3_v1' },
@@ -82,9 +86,11 @@ const BOARD_OPTIONS: BoardOption[] = [
   { key: 'rpi_pico_w', name: 'Raspberry Pi Pico W', mcu: 'RP2040 + CYW43439 WiFi', voltage: '3.3V', defaultProjectName: 'Pico_W_v1' },
   { key: 'rpi_4', name: 'Raspberry Pi 4 Model B', mcu: 'BCM2711 Quad-Core · 40-Pin', voltage: '3.3V', defaultProjectName: 'RPi4_Project_v1' },
   { key: 'rpi_5', name: 'Raspberry Pi 5', mcu: 'BCM2712 + RP1 · PCIe', voltage: '3.3V', defaultProjectName: 'RPi5_Project_v1' },
+  { key: 'rpi_zero_2w', name: 'Raspberry Pi Zero 2 W', mcu: 'RP3A0 Quad-Core · WiFi/BLE', voltage: '3.3V', defaultProjectName: 'RPi_Zero2W_v1' },
   { key: 'teensy_41', name: 'Teensy 4.1', mcu: 'Cortex-M7 · 600 MHz', voltage: '3.3V', defaultProjectName: 'Teensy41_v1' },
   { key: 'stm32_bluepill', name: 'STM32F103 Blue Pill', mcu: 'Cortex-M3 · 72 MHz', voltage: '3.3V', defaultProjectName: 'STM32_BluePill_v1' },
   { key: 'stm32_blackpill', name: 'STM32F411 Black Pill', mcu: 'Cortex-M4 · USB-C', voltage: '3.3V', defaultProjectName: 'STM32_BlackPill_v1' },
+  { key: 'stm32_nucleo', name: 'STM32 Nucleo-64', mcu: 'STM32F4xx + ST-LINK · Arduino Headers', voltage: '3.3V', defaultProjectName: 'STM32_Nucleo64_v1' },
   { key: 'bbc_microbit', name: 'BBC micro:bit v2', mcu: 'nRF52833 · 5x5 LED Matrix', voltage: '3.3V', defaultProjectName: 'MicroBit_v1' },
   { key: 'attiny85', name: 'ATtiny85', mcu: '8-Pin AVR · 8 MHz', voltage: '5V', defaultProjectName: 'ATtiny85_Mini_v1' },
   { key: 'blank', name: 'No Board (Blank Workspace)', mcu: 'Add boards later via +', voltage: 'Custom', defaultProjectName: 'Custom_Board_v1' },
@@ -96,6 +102,9 @@ interface StartPageProps {
   onToggleTheme?: () => void;
   onOpenSettings?: () => void;
   onOpenAbout?: () => void;
+  availableUpdateVersion?: string;
+  updateProgress?: { percent: number; status: string } | null;
+  onRestartToUpdate?: () => void;
 }
 
 export const StartPage: React.FC<StartPageProps> = ({
@@ -104,6 +113,9 @@ export const StartPage: React.FC<StartPageProps> = ({
   onToggleTheme,
   onOpenSettings,
   onOpenAbout,
+  availableUpdateVersion,
+  updateProgress,
+  onRestartToUpdate,
 }) => {
   const [selectedBoard, setSelectedBoard] = useState<BoardTemplateKey>('arduino_uno');
   const [projectName, setProjectName] = useState('Arduino_Uno_v1');
@@ -303,6 +315,31 @@ export const StartPage: React.FC<StartPageProps> = ({
         </div>
 
         <div style={{ flex: 1 }} />
+
+        {availableUpdateVersion && onRestartToUpdate && (
+          <button
+            onClick={onRestartToUpdate}
+            disabled={Boolean(updateProgress)}
+            title={`Update to CirCAD v${availableUpdateVersion}`}
+            style={{
+              width: '100%',
+              justifyContent: 'center',
+              height: 32,
+              background: '#3b82f6',
+              color: '#ffffff',
+              border: 'none',
+              borderRadius: 999,
+              fontSize: 'calc(12px * var(--ui-font-scale, 1))',
+              fontWeight: 600,
+              cursor: updateProgress ? 'wait' : 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+            }}
+          >
+            {updateProgress ? `Updating ${updateProgress.percent}%...` : 'Restart to Update →'}
+          </button>
+        )}
 
         {onOpenAbout && (
           <button

@@ -139,6 +139,7 @@ const COMPONENT_GROUPS: Array<{ label: string; items: ComponentKind[] }> = [
       'arduino_mega',
       'arduino_leonardo',
       'arduino_pro_mini',
+      'arduino_due',
       'esp32_devkit',
       'esp32_s3',
       'esp32_c3',
@@ -148,16 +149,18 @@ const COMPONENT_GROUPS: Array<{ label: string; items: ComponentKind[] }> = [
       'rpi_pico_w',
       'rpi_4',
       'rpi_5',
+      'rpi_zero_2w',
       'teensy_41',
       'stm32_bluepill',
       'stm32_blackpill',
+      'stm32_nucleo',
       'bbc_microbit',
       'attiny85',
     ],
   },
   {
     label: 'Passives',
-    items: ['resistor', 'capacitor', 'inductor', 'potentiometer', 'crystal', 'fuse'],
+    items: ['resistor', 'capacitor', 'inductor', 'potentiometer', 'crystal', 'fuse', 'vreg_7805'],
   },
   {
     label: 'Semiconductors & ICs',
@@ -169,6 +172,7 @@ const COMPONENT_GROUPS: Array<{ label: string; items: ComponentKind[] }> = [
       'nmos_fet',
       'opamp',
       'timer_555',
+      'optocoupler',
       'shift_reg_74hc595',
       'stepper_a4988',
       'mosfet_module',
@@ -190,6 +194,7 @@ const COMPONENT_GROUPS: Array<{ label: string; items: ComponentKind[] }> = [
       'rf_433_tx',
       'buzzer',
       'relay',
+      'ssr_relay',
       'servo',
       'dc_motor',
       'stepper_motor',
@@ -351,7 +356,7 @@ export function App() {
   const [openMenu, setOpenMenu] = useState<string | null>(null);
 
   // Leave / Close confirmation whenever a project is open
-  const [leaveConfirmAction, setLeaveConfirmAction] = useState<'app-close' | 'home' | null>(null);
+  const [leaveConfirmAction, setLeaveConfirmAction] = useState<'app-close' | 'home' | 'update-restart' | null>(null);
   const dirtyRef = useRef<boolean>(dirty);
   dirtyRef.current = dirty;
 
@@ -793,17 +798,43 @@ export function App() {
 
   const handleSaveProject = useCallback(async (): Promise<boolean> => {
     if (!project) return false;
+    const syncedSheets = (project.sheets && project.sheets.length > 0 ? project.sheets : [
+      {
+        id: project.activeSheetId ?? 'sheet_main',
+        name: 'main',
+        components: project.components,
+        wires: project.wires,
+        pcb: project.pcb,
+        code: project.code,
+        firmwareFiles: project.firmwareFiles,
+      },
+    ]).map((sh) =>
+      sh.id === (project.activeSheetId ?? sh.id)
+        ? {
+            ...sh,
+            components: project.components,
+            wires: project.wires,
+            pcb: project.pcb,
+            code: project.code,
+            firmwareFiles: project.firmwareFiles,
+          }
+        : sh
+    );
+    const projectToSave: CircuitProject = { ...project, sheets: syncedSheets };
+
     if (!projectFolder) {
       const chosenDir = await pickDirectory();
       if (!chosenDir) return false;
-      const { folderPath } = await createProjectFolder(chosenDir, project.name, project, boardLabel);
+      const { folderPath } = await createProjectFolder(chosenDir, projectToSave.name, projectToSave, boardLabel);
+      setProject(projectToSave);
       setProjectFolder(folderPath);
       setDirty(false);
       setStatusNotice(`Saved to ${folderPath}`);
       window.setTimeout(() => setStatusNotice(null), 2500);
       return true;
     }
-    await saveProjectToFolder(projectFolder, project, boardLabel);
+    await saveProjectToFolder(projectFolder, projectToSave, boardLabel);
+    setProject(projectToSave);
     setDirty(false);
     setStatusNotice(`Saved to ${projectFolder}`);
     window.setTimeout(() => setStatusNotice(null), 2500);
@@ -1316,11 +1347,20 @@ export function App() {
   }, [resetSimulation]);
 
   const handleCloseToStartPage = () => {
-    if (project) {
+    if (project && (dirty || !projectFolder || sim.running)) {
       setLeaveConfirmAction('home');
       return;
     }
     performCloseToStartPage();
+  };
+
+  const requestRestartToUpdate = () => {
+    if (!availableUpdate) return;
+    if (project && (dirty || !projectFolder || sim.running)) {
+      setLeaveConfirmAction('update-restart');
+      return;
+    }
+    void handleInstallUpdate(availableUpdate.downloadUrl);
   };
 
   const startResizeExplorer = (e: React.MouseEvent) => {
@@ -1386,6 +1426,9 @@ export function App() {
       window.circuitCAD?.confirmClose?.();
     } else if (action === 'home') {
       performCloseToStartPage();
+    } else if (action === 'update-restart' && availableUpdate) {
+      resetSimulation();
+      void handleInstallUpdate(availableUpdate.downloadUrl);
     }
   };
 
@@ -2058,7 +2101,7 @@ export function App() {
         <div className="cad-modal-body" style={{ padding: 16, gap: 12 }}>
           <div>
             <div style={{ fontSize: 'calc(15px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-bright)' }}>
-              CirCAD v0.5.0
+              CirCAD v1.0.0
             </div>
             <div style={{ fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginTop: 2 }}>
               Desktop Schematic Capture, PCB Layout &amp; Multi-MCU Circuit Simulator
@@ -2103,6 +2146,9 @@ export function App() {
           onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
           onOpenSettings={() => setSettingsOpen(true)}
           onOpenAbout={() => setAboutOpen(true)}
+          availableUpdateVersion={availableUpdate?.latestVersion}
+          updateProgress={updateProgress}
+          onRestartToUpdate={requestRestartToUpdate}
         />
         {settingsModal}
         {updateModal}
@@ -2732,7 +2778,7 @@ export function App() {
         <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10, paddingRight: 8 }}>
           {availableUpdate && (
             <button
-              onClick={() => void handleInstallUpdate(availableUpdate.downloadUrl)}
+              onClick={requestRestartToUpdate}
               disabled={Boolean(updateProgress)}
               title={`Update to CirCAD v${availableUpdate.latestVersion}`}
               style={{
@@ -6419,7 +6465,11 @@ export function App() {
 
               <p style={{ margin: 0, fontSize: 'calc(12.5px * var(--ui-font-scale, 1))', lineHeight: 1.5, color: 'var(--text)' }}>
                 Would you like to save your changes before{' '}
-                {leaveConfirmAction === 'app-close' ? 'closing CirCAD' : 'returning to Home'}?
+                {leaveConfirmAction === 'app-close'
+                  ? 'closing CirCAD'
+                  : leaveConfirmAction === 'update-restart'
+                  ? 'restarting to install the update'
+                  : 'returning to Home'}?
               </p>
 
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 2 }}>
@@ -6439,13 +6489,21 @@ export function App() {
                     }}
                     onClick={() => handleConfirmLeave(false)}
                   >
-                    {leaveConfirmAction === 'app-close' ? 'Discard & Exit' : 'Discard & Leave'}
+                    {leaveConfirmAction === 'app-close'
+                      ? 'Discard & Exit'
+                      : leaveConfirmAction === 'update-restart'
+                      ? 'Discard & Update'
+                      : 'Discard & Leave'}
                   </button>
                   <button
                     className="cad-btn-primary"
                     onClick={() => handleConfirmLeave(true)}
                   >
-                    {leaveConfirmAction === 'app-close' ? 'Save & Exit' : 'Save & Leave'}
+                    {leaveConfirmAction === 'app-close'
+                      ? 'Save & Exit'
+                      : leaveConfirmAction === 'update-restart'
+                      ? 'Save & Update'
+                      : 'Save & Leave'}
                   </button>
                 </div>
               </div>

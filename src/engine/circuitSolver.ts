@@ -144,7 +144,8 @@ export function solveCircuit(
       comp.kind === 'arduino_uno_r4_minima' ||
       comp.kind === 'arduino_uno_r4_wifi' ||
       comp.kind === 'arduino_uno_r4_minima_in' ||
-      comp.kind === 'arduino_uno_r4_wifi_in'
+      comp.kind === 'arduino_uno_r4_wifi_in' ||
+      comp.kind === 'arduino_due'
     ) {
       const gnd = getNet(comp.id, 'GND1');
       const v5 = getNet(comp.id, '5V');
@@ -171,7 +172,7 @@ export function solveCircuit(
       if (gnd2 >= 0) sources.push({ netIdx: gnd2, voltage: 0, rOhms: 0.001 });
       if (v3 >= 0) sources.push({ netIdx: v3, voltage: 3.3, rOhms: 0.05 });
       if (vbus >= 0) sources.push({ netIdx: vbus, voltage: 5.0, rOhms: 0.05 });
-    } else if (comp.kind === 'stm32_bluepill' || comp.kind === 'stm32_blackpill') {
+    } else if (comp.kind === 'stm32_bluepill' || comp.kind === 'stm32_blackpill' || comp.kind === 'stm32_nucleo' || comp.kind === 'rpi_zero_2w') {
       const gnd = getNet(comp.id, 'GND');
       const v3 = getNet(comp.id, '3V3');
       const v5 = getNet(comp.id, '5V');
@@ -261,6 +262,37 @@ export function solveCircuit(
       } else if (comp.kind === 'fuse') {
         const isBlown = Boolean(nextBlownFuses[comp.id]);
         stampResistor(getNet(comp.id, '1'), getNet(comp.id, '2'), isBlown ? 1e8 : 0.1);
+      } else if (comp.kind === 'vreg_7805') {
+        const inNet = getNet(comp.id, 'IN');
+        const gndNet = getNet(comp.id, 'GND');
+        const outNet = getNet(comp.id, 'OUT');
+        const vin = inNet >= 0 ? voltages[inNet] : 0;
+        const vgnd = gndNet >= 0 ? voltages[gndNet] : 0;
+        if (outNet >= 0 && vin - vgnd >= 2.0) {
+          const targetOut = Math.min(vgnd + Number(comp.props.outputV ?? 5.0), vin - 1.5);
+          const g = 1 / 0.2;
+          G[outNet][outNet] += g;
+          I[outNet] += targetOut * g;
+          stampResistor(inNet, outNet, 5);
+        }
+      } else if (comp.kind === 'optocoupler') {
+        const a = getNet(comp.id, 'A');
+        const k = getNet(comp.id, 'K');
+        const c = getNet(comp.id, 'C');
+        const e = getNet(comp.id, 'E');
+        const va = a >= 0 ? voltages[a] : 0;
+        const vk = k >= 0 ? voltages[k] : 0;
+        const ledOn = iter > 0 && va - vk > 1.2;
+        stampResistor(a, k, va - vk > 0.8 ? 40 : 1e8);
+        stampResistor(c, e, ledOn ? 15 : 1e8);
+      } else if (comp.kind === 'ssr_relay') {
+        const inp = getNet(comp.id, 'IN+');
+        const inm = getNet(comp.id, 'IN-');
+        const l1 = getNet(comp.id, 'LOAD1');
+        const l2 = getNet(comp.id, 'LOAD2');
+        const vIn = (inp >= 0 ? voltages[inp] : 0) - (inm >= 0 ? voltages[inm] : 0);
+        stampResistor(inp, inm, 300);
+        stampResistor(l1, l2, iter > 0 && vIn >= 2.5 ? 0.2 : 1e8);
       } else if (comp.kind === 'voltmeter') {
         stampResistor(getNet(comp.id, '+'), getNet(comp.id, '-'), 1e7);
       } else if (comp.kind === 'thermistor_ntc') {

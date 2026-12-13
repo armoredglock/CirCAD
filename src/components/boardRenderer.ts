@@ -26,8 +26,8 @@ export function drawMcuBoardDiagram(
   const cy = py + ph / 2;
   const selStroke = '#005fb8';
 
-  if (kind === 'arduino_uno' || kind === 'arduino_mega' || kind === 'arduino_leonardo') {
-    const isMega = kind === 'arduino_mega';
+  if (kind === 'arduino_uno' || kind === 'arduino_mega' || kind === 'arduino_leonardo' || kind === 'arduino_due') {
+    const isMega = kind === 'arduino_mega' || kind === 'arduino_due';
     const isLeo = kind === 'arduino_leonardo';
     // Classic Arduino Teal PCB with notched right edge
     ctx.fillStyle = '#006d77';
