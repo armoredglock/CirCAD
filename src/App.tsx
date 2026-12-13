@@ -1722,7 +1722,7 @@ export function App() {
                       </button>
                     </div>
                     {updateStatus && (
-                      <span style={{ fontSize: 11, color: 'var(--accent)' }}>{updateStatus}</span>
+                      <span style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', color: 'var(--accent)' }}>{updateStatus}</span>
                     )}
                   </div>
                 </td>
@@ -1744,7 +1744,7 @@ export function App() {
           </button>
         </div>
         <div className="cad-modal-body">
-          <div style={{ fontSize: 13, color: 'var(--text-bright)' }}>
+          <div style={{ fontSize: 'calc(13px * var(--ui-font-scale, 1))', color: 'var(--text-bright)' }}>
             A new release (<strong>{updatePrompt.releaseName}</strong>) is available on GitHub.
             You are currently running <strong>v{updatePrompt.currentVersion}</strong>.
           </div>
@@ -1757,7 +1757,7 @@ export function App() {
                 borderRadius: 5,
                 background: 'var(--bg-dock)',
                 border: '1px solid var(--border)',
-                fontSize: 12,
+                fontSize: 'calc(12px * var(--ui-font-scale, 1))',
                 whiteSpace: 'pre-wrap',
                 color: 'var(--text)',
               }}
@@ -2396,7 +2396,7 @@ export function App() {
           </button>
         </div>
 
-        <div style={{ marginLeft: 'auto', color: 'var(--text-dim)', fontSize: 11, paddingRight: 8 }}>
+        <div style={{ marginLeft: 'auto', color: 'var(--text-dim)', fontSize: 'calc(11px * var(--ui-font-scale, 1))', paddingRight: 8 }}>
           {project.name}
           {dirty ? ' *' : ''} · {boardLabel}
         </div>
@@ -2491,7 +2491,7 @@ export function App() {
                   padding: '6px 10px',
                   background: 'var(--bg-dock)',
                   borderBottom: '1px solid var(--border)',
-                  fontSize: 11.5,
+                  fontSize: 'calc(11.5px * var(--ui-font-scale, 1))',
                   color: 'var(--text-dim)',
                 }}
               >
@@ -2549,7 +2549,7 @@ export function App() {
                               <span style={{ flex: 1, textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                 {def.name}
                               </span>
-                              <span style={{ fontSize: 10, color: 'var(--text-dim)', marginLeft: 4 }}>
+                              <span style={{ fontSize: 'calc(10px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginLeft: 4 }}>
                                 {def.prefix}
                               </span>
                             </button>
@@ -2572,7 +2572,7 @@ export function App() {
             background: 'var(--bg-toolbar)',
             border: '1px solid var(--border)',
             color: 'var(--text-bright)',
-            fontSize: 12,
+            fontSize: 'calc(12px * var(--ui-font-scale, 1))',
             fontWeight: 500,
             outline: 'none',
             cursor: 'pointer',
@@ -2687,7 +2687,7 @@ export function App() {
               display: 'inline-flex',
               alignItems: 'center',
               gap: 5,
-              fontSize: 11.5,
+              fontSize: 'calc(11.5px * var(--ui-font-scale, 1))',
               color: 'var(--text-dim)',
               cursor: 'pointer',
               whiteSpace: 'nowrap',
@@ -2980,18 +2980,18 @@ export function App() {
               <input
                 type="text"
                 className="cad-input"
-                style={{ width: '100%', height: 24, fontSize: 11.5 }}
+                style={{ width: '100%', height: 24, fontSize: 'calc(11.5px * var(--ui-font-scale, 1))' }}
                 placeholder="Filter files..."
                 value={explorerFilter}
                 onChange={(e) => setExplorerFilter(e.target.value)}
               />
             </div>
-            <div style={{ flex: 1, overflowY: 'auto', padding: '4px', fontSize: 12.5 }}>
+            <div style={{ flex: 1, overflowY: 'auto', padding: '4px', fontSize: 'calc(12.5px * var(--ui-font-scale, 1))' }}>
               <div
                 style={{
                   padding: '4px 6px',
                   fontWeight: 600,
-                  fontSize: 11,
+                  fontSize: 'calc(11px * var(--ui-font-scale, 1))',
                   color: 'var(--text-dim)',
                   display: 'flex',
                   justifyContent: 'space-between',
@@ -2999,7 +2999,7 @@ export function App() {
                 }}
               >
                 <button
-                  style={{ background: 'none', border: 'none', color: 'inherit', fontWeight: 600, fontSize: 11, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4, padding: 0 }}
+                  style={{ background: 'none', border: 'none', color: 'inherit', fontWeight: 600, fontSize: 'calc(11px * var(--ui-font-scale, 1))', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4, padding: 0 }}
                   onClick={() => setCollapsedExplorerFolders((f) => ({ ...f, designs: !f.designs }))}
                 >
                   {collapsedExplorerFolders.designs ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
@@ -3007,7 +3007,7 @@ export function App() {
                 </button>
                 <button
                   className="cad-tbtn"
-                  style={{ height: 20, padding: '0 6px', fontSize: 10.5 }}
+                  style={{ height: 20, padding: '0 6px', fontSize: 'calc(10.5px * var(--ui-font-scale, 1))' }}
                   onClick={handleCreateDesignSheet}
                 >
                   + Design
@@ -3026,7 +3026,7 @@ export function App() {
                         <div
                           style={{
                             padding: '2px 6px',
-                            fontSize: 11.5,
+                            fontSize: 'calc(11.5px * var(--ui-font-scale, 1))',
                             fontWeight: 600,
                             color: isShActive ? 'var(--accent)' : 'var(--text-dim)',
                             display: 'flex',
@@ -3043,7 +3043,7 @@ export function App() {
                             <input
                               autoFocus
                               className="cad-input"
-                              style={{ height: 20, fontSize: 11, flex: 1 }}
+                              style={{ height: 20, fontSize: 'calc(11px * var(--ui-font-scale, 1))', flex: 1 }}
                               value={renamingItem.value}
                               onChange={(e) => setRenamingItem({ ...renamingItem, value: e.target.value })}
                               onKeyDown={(e) => {
@@ -3054,7 +3054,7 @@ export function App() {
                             />
                           ) : (
                             <button
-                              style={{ background: 'none', border: 'none', color: 'inherit', fontWeight: 600, fontSize: 11.5, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4, padding: 0, flex: 1, minWidth: 0, textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                              style={{ background: 'none', border: 'none', color: 'inherit', fontWeight: 600, fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4, padding: 0, flex: 1, minWidth: 0, textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
                               onClick={() => setCollapsedExplorerFolders((f) => ({ ...f, [sh.id]: !f[sh.id] }))}
                               onDoubleClick={() => setRenamingItem({ type: 'sheet', id: sh.id, value: sh.name })}
                             >
@@ -3136,7 +3136,7 @@ export function App() {
                                       <input
                                         autoFocus
                                         className="cad-input"
-                                        style={{ height: 22, fontSize: 11.5, flex: 1 }}
+                                        style={{ height: 22, fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', flex: 1 }}
                                         value={renamingItem.value}
                                         onChange={(e) => setRenamingItem({ ...renamingItem, value: e.target.value })}
                                         onKeyDown={(e) => {
@@ -3161,7 +3161,7 @@ export function App() {
                                             <Code2 size={13} style={{ flexShrink: 0, color: '#f59e0b' }} /> {f.name}
                                           </span>
                                           {boardRef && (
-                                            <span style={{ fontSize: 10, color: 'var(--accent)', fontFamily: 'var(--mono)', flexShrink: 0 }}>
+                                            <span style={{ fontSize: 'calc(10px * var(--ui-font-scale, 1))', color: 'var(--accent)', fontFamily: 'var(--mono)', flexShrink: 0 }}>
                                               {boardRef}
                                             </span>
                                           )}
@@ -3265,7 +3265,7 @@ export function App() {
                   background: 'var(--bg-header)',
                   border: '1px solid var(--border-strong)',
                   boxShadow: '0 4px 14px rgba(0, 0, 0, 0.22)',
-                  fontSize: 11.5,
+                  fontSize: 'calc(11.5px * var(--ui-font-scale, 1))',
                   color: 'var(--text)',
                 }}
               >
@@ -3276,7 +3276,7 @@ export function App() {
                 </span>
                 <button
                   className="cad-tbtn"
-                  style={{ height: 24, padding: '0 7px', fontSize: 11 }}
+                  style={{ height: 24, padding: '0 7px', fontSize: 'calc(11px * var(--ui-font-scale, 1))' }}
                   onClick={rotateSelected}
                   title="Rotate 90° (R)"
                 >
@@ -3285,7 +3285,7 @@ export function App() {
                 {viewMode === 'schematic' && (
                   <button
                     className="cad-tbtn"
-                    style={{ height: 24, padding: '0 7px', fontSize: 11 }}
+                    style={{ height: 24, padding: '0 7px', fontSize: 'calc(11px * var(--ui-font-scale, 1))' }}
                     onClick={mirrorSelected}
                     title="Mirror Horizontally (M)"
                   >
@@ -3294,7 +3294,7 @@ export function App() {
                 )}
                 <button
                   className="cad-tbtn"
-                  style={{ height: 24, padding: '0 7px', fontSize: 11 }}
+                  style={{ height: 24, padding: '0 7px', fontSize: 'calc(11px * var(--ui-font-scale, 1))' }}
                   onClick={duplicateSelected}
                   title="Duplicate (Ctrl+D)"
                 >
@@ -3302,7 +3302,7 @@ export function App() {
                 </button>
                 <button
                   className="cad-tbtn"
-                  style={{ height: 24, padding: '0 7px', fontSize: 11, color: 'var(--danger)' }}
+                  style={{ height: 24, padding: '0 7px', fontSize: 'calc(11px * var(--ui-font-scale, 1))', color: 'var(--danger)' }}
                   onClick={deleteSelected}
                   title="Delete (Del)"
                 >
@@ -3407,7 +3407,7 @@ export function App() {
                   </select>
                   <button
                     className="cad-tbtn"
-                    style={{ height: 26, fontSize: 11 }}
+                    style={{ height: 26, fontSize: 'calc(11px * var(--ui-font-scale, 1))' }}
                     title="New Code File in Current Design"
                     onClick={() => handleCreateFirmwareFile(currentFw.language, currentFw.boardId, activeSheet.id)}
                   >
@@ -3486,13 +3486,13 @@ export function App() {
                     Serial Monitor · {sim.mcuEngineLabel}
                   </span>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, whiteSpace: 'nowrap' }}>
-                    <span style={{ fontFamily: 'var(--mono)', fontWeight: 400, fontSize: 10.5 }}>
+                    <span style={{ fontFamily: 'var(--mono)', fontWeight: 400, fontSize: 'calc(10.5px * var(--ui-font-scale, 1))' }}>
                       {sim.simTimeMs}ms · {sim.cycles.toLocaleString()} cyc
                     </span>
                     {sim.serialOutput.length > 0 && (
                       <button
                         className="cad-tbtn"
-                        style={{ height: 18, padding: '0 6px', fontSize: 10 }}
+                        style={{ height: 18, padding: '0 6px', fontSize: 'calc(10px * var(--ui-font-scale, 1))' }}
                         onClick={() =>
                           setSim((s) => {
                             const next = { ...s, serialOutput: [] };
@@ -3520,7 +3520,7 @@ export function App() {
               <div className="cad-console-pane">
                 <div className="cad-dock-header">
                   <span>Probes &amp; Power</span>
-                  <span style={{ fontFamily: 'var(--mono)', fontSize: 10, color: 'var(--text-dim)' }}>
+                  <span style={{ fontFamily: 'var(--mono)', fontSize: 'calc(10px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>
                     Total:{' '}
                     {Object.values(sim.componentPowerMw)
                       .reduce((acc, v) => acc + v, 0)
@@ -3531,10 +3531,10 @@ export function App() {
                 <div className="cad-mono-log">
                   {pinnedProbes.length > 0 && (
                     <div style={{ marginBottom: 6, paddingBottom: 4, borderBottom: '1px solid var(--border)' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: 'var(--text-dim)', marginBottom: 2 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'calc(10px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginBottom: 2 }}>
                         <span>PINNED PROBES</span>
                         <button
-                          style={{ background: 'none', border: 'none', color: 'var(--accent)', cursor: 'pointer', fontSize: 10, padding: 0 }}
+                          style={{ background: 'none', border: 'none', color: 'var(--accent)', cursor: 'pointer', fontSize: 'calc(10px * var(--ui-font-scale, 1))', padding: 0 }}
                           onClick={() => setPinnedProbes([])}
                         >
                           Clear
@@ -3653,7 +3653,7 @@ export function App() {
                                 background: 'var(--bg-toolbar)',
                                 border: 'none',
                                 color: 'var(--text-bright)',
-                                fontSize: 11.5,
+                                fontSize: 'calc(11.5px * var(--ui-font-scale, 1))',
                                 fontWeight: 600,
                                 cursor: 'pointer',
                               }}
@@ -3668,7 +3668,7 @@ export function App() {
                                 {isCatCollapsed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
                                 {grp.label}
                               </span>
-                              <span style={{ fontSize: 10.5, color: 'var(--text-dim)' }}>{filtered.length}</span>
+                              <span style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>{filtered.length}</span>
                             </button>
                             {!isCatCollapsed && (
                               <div style={{ padding: 5, display: 'flex', flexDirection: 'column', gap: 3 }}>
@@ -3699,7 +3699,7 @@ export function App() {
                                     <span style={{ flex: 1, textAlign: 'left', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                       {COMPONENT_LIBRARY[kind].name}
                                     </span>
-                                    <span style={{ fontSize: 10.5, color: 'var(--text-dim)' }}>
+                                    <span style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>
                                       {COMPONENT_LIBRARY[kind].prefix}
                                     </span>
                                   </button>
@@ -3779,7 +3779,7 @@ export function App() {
                   </select>
                   <button
                     className="cad-tbtn"
-                    style={{ height: 26, padding: '0 6px', fontSize: 11 }}
+                    style={{ height: 26, padding: '0 6px', fontSize: 'calc(11px * var(--ui-font-scale, 1))' }}
                     title="New Code File in Current Design"
                     onClick={() => handleCreateFirmwareFile(currentFw.language, currentFw.boardId, activeSheet.id)}
                   >
@@ -3787,7 +3787,7 @@ export function App() {
                   </button>
                   <button
                     className="cad-btn-primary"
-                    style={{ height: 26, fontSize: 11 }}
+                    style={{ height: 26, fontSize: 'calc(11px * var(--ui-font-scale, 1))' }}
                     onClick={handleCompileAndRunCode}
                   >
                     Run
@@ -3921,7 +3921,7 @@ export function App() {
                         {sim.running && sim.componentCurrentsMa[selectedComp.id] !== undefined && (
                           <tr>
                             <td>Live I / P</td>
-                            <td style={{ fontFamily: 'var(--mono)', fontSize: 11 }}>
+                            <td style={{ fontFamily: 'var(--mono)', fontSize: 'calc(11px * var(--ui-font-scale, 1))' }}>
                               {Math.abs(sim.componentCurrentsMa[selectedComp.id]) > 0 &&
                               Math.abs(sim.componentCurrentsMa[selectedComp.id]) < 0.05
                                 ? `${(sim.componentCurrentsMa[selectedComp.id] * 1000).toFixed(1)} µA`
@@ -4596,7 +4596,7 @@ export function App() {
                     <button
                       key={String(lbl)}
                       className="cad-tbtn"
-                      style={{ height: 22, padding: '0 6px', fontSize: 10.5 }}
+                      style={{ height: 22, padding: '0 6px', fontSize: 'calc(10.5px * var(--ui-font-scale, 1))' }}
                       onClick={() =>
                         updateProject((p) => ({
                           ...p,
@@ -4704,7 +4704,7 @@ export function App() {
                     null;
                   if (!targetComp) {
                     return (
-                      <div style={{ fontSize: 11.5, color: 'var(--text-dim)' }}>
+                      <div style={{ fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>
                         Place or select a board/component to inspect its pins and live voltages.
                       </div>
                     );
@@ -4713,10 +4713,10 @@ export function App() {
                   return (
                     <>
                       <div style={{ padding: '6px 8px', borderRadius: 4, background: 'var(--bg-dock)', border: '1px solid var(--border-subtle)' }}>
-                        <div style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-bright)' }}>
+                        <div style={{ fontWeight: 600, fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text-bright)' }}>
                           {targetComp.refDes} · {def?.name ?? targetComp.kind}
                         </div>
-                        <div style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 2 }}>
+                        <div style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginTop: 2 }}>
                           {def?.pins.length ?? 0} pins · Rotation {targetComp.rotation}°
                         </div>
                       </div>
@@ -4737,23 +4737,23 @@ export function App() {
                                 borderRadius: 4,
                                 background: 'var(--bg-header)',
                                 border: '1px solid var(--border-subtle)',
-                                fontSize: 11,
+                                fontSize: 'calc(11px * var(--ui-font-scale, 1))',
                               }}
                             >
                               <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
                                 <span style={{ fontFamily: 'var(--mono)', fontWeight: 600, color: 'var(--text-bright)' }}>
                                   {pin.name}
                                 </span>
-                                <span style={{ fontSize: 10, color: 'var(--text-dim)' }}>
+                                <span style={{ fontSize: 'calc(10px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>
                                   {pin.direction}
                                 </span>
                               </div>
                               <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-                                <span style={{ fontSize: 10, color: net ? 'var(--accent)' : 'var(--text-dim)', fontFamily: 'var(--mono)' }}>
+                                <span style={{ fontSize: 'calc(10px * var(--ui-font-scale, 1))', color: net ? 'var(--accent)' : 'var(--text-dim)', fontFamily: 'var(--mono)' }}>
                                   {net ? net.name : 'NC'}
                                 </span>
                                 {v !== undefined && (
-                                  <span style={{ fontSize: 10, fontFamily: 'var(--mono)', color: 'var(--text-bright)', fontWeight: 600 }}>
+                                  <span style={{ fontSize: 'calc(10px * var(--ui-font-scale, 1))', fontFamily: 'var(--mono)', color: 'var(--text-bright)', fontWeight: 600 }}>
                                     {v.toFixed(2)}V
                                   </span>
                                 )}
@@ -4798,14 +4798,14 @@ export function App() {
               <div className="cad-dock-body" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
                   <div style={{ padding: '6px 8px', borderRadius: 4, background: 'var(--bg-dock)', border: '1px solid var(--border-subtle)' }}>
-                    <div style={{ fontSize: 10, color: 'var(--text-dim)' }}>PCB DRC Errors</div>
-                    <div style={{ fontSize: 14, fontWeight: 700, color: drcViolations.length > 0 ? 'var(--danger)' : 'var(--accent)' }}>
+                    <div style={{ fontSize: 'calc(10px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>PCB DRC Errors</div>
+                    <div style={{ fontSize: 'calc(14px * var(--ui-font-scale, 1))', fontWeight: 700, color: drcViolations.length > 0 ? 'var(--danger)' : 'var(--accent)' }}>
                       {drcViolations.length}
                     </div>
                   </div>
                   <div style={{ padding: '6px 8px', borderRadius: 4, background: 'var(--bg-dock)', border: '1px solid var(--border-subtle)' }}>
-                    <div style={{ fontSize: 10, color: 'var(--text-dim)' }}>Unrouted Nets</div>
-                    <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-bright)' }}>
+                    <div style={{ fontSize: 'calc(10px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>Unrouted Nets</div>
+                    <div style={{ fontSize: 'calc(14px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-bright)' }}>
                       {ratsnest.length}
                     </div>
                   </div>
@@ -4813,12 +4813,12 @@ export function App() {
 
                 {drcViolations.length > 0 && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--danger)' }}>DRC VIOLATIONS</div>
+                    <div style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--danger)' }}>DRC VIOLATIONS</div>
                     {drcViolations.slice(0, 12).map((v, idx) => (
                       <div
                         key={idx}
                         style={{
-                          fontSize: 11,
+                          fontSize: 'calc(11px * var(--ui-font-scale, 1))',
                           padding: '5px 7px',
                           borderRadius: 4,
                           background: 'var(--bg-header)',
@@ -4833,11 +4833,11 @@ export function App() {
                 )}
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text-dim)', display: 'flex', alignItems: 'center', gap: 5 }}>
+                  <div style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-dim)', display: 'flex', alignItems: 'center', gap: 5 }}>
                     <GitBranch size={11} /> ACTIVE NETS ({nets.length})
                   </div>
                   {nets.length === 0 ? (
-                    <div style={{ fontSize: 11, color: 'var(--text-dim)' }}>
+                    <div style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>
                       No connected nets yet. Use the Wire tool (W) to connect pins.
                     </div>
                   ) : (
@@ -4849,14 +4849,14 @@ export function App() {
                           borderRadius: 4,
                           background: 'var(--bg-header)',
                           border: '1px solid var(--border-subtle)',
-                          fontSize: 11,
+                          fontSize: 'calc(11px * var(--ui-font-scale, 1))',
                         }}
                       >
                         <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 600, color: 'var(--text-bright)' }}>
                           <span style={{ fontFamily: 'var(--mono)' }}>{n.name}</span>
-                          <span style={{ fontSize: 10, color: 'var(--text-dim)' }}>{n.pins.length} pins</span>
+                          <span style={{ fontSize: 'calc(10px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>{n.pins.length} pins</span>
                         </div>
-                        <div style={{ fontSize: 10, color: 'var(--text-dim)', marginTop: 2, fontFamily: 'var(--mono)' }}>
+                        <div style={{ fontSize: 'calc(10px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginTop: 2, fontFamily: 'var(--mono)' }}>
                           {n.pins
                             .map((p) => `${p.refDes}.${p.pinName}`)
                             .join(' · ')}
@@ -4898,14 +4898,14 @@ export function App() {
               <div className="cad-dock-body" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
                   <div style={{ padding: '6px 8px', borderRadius: 4, background: 'var(--bg-dock)', border: '1px solid var(--border-subtle)' }}>
-                    <div style={{ fontSize: 10, color: 'var(--text-dim)' }}>Sim Time</div>
-                    <div style={{ fontSize: 13, fontWeight: 700, fontFamily: 'var(--mono)', color: 'var(--text-bright)' }}>
+                    <div style={{ fontSize: 'calc(10px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>Sim Time</div>
+                    <div style={{ fontSize: 'calc(13px * var(--ui-font-scale, 1))', fontWeight: 700, fontFamily: 'var(--mono)', color: 'var(--text-bright)' }}>
                       {sim.simTimeMs} ms
                     </div>
                   </div>
                   <div style={{ padding: '6px 8px', borderRadius: 4, background: 'var(--bg-dock)', border: '1px solid var(--border-subtle)' }}>
-                    <div style={{ fontSize: 10, color: 'var(--text-dim)' }}>Total Power</div>
-                    <div style={{ fontSize: 13, fontWeight: 700, fontFamily: 'var(--mono)', color: 'var(--accent)' }}>
+                    <div style={{ fontSize: 'calc(10px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>Total Power</div>
+                    <div style={{ fontSize: 'calc(13px * var(--ui-font-scale, 1))', fontWeight: 700, fontFamily: 'var(--mono)', color: 'var(--accent)' }}>
                       {Object.values(sim.componentPowerMw).reduce((a, b) => a + b, 0).toFixed(1)} mW
                     </div>
                   </div>
@@ -4914,14 +4914,14 @@ export function App() {
                 <div style={{ display: 'flex', gap: 6 }}>
                   <button
                     className={`cad-tbtn ${showNodeVoltages ? 'active' : ''}`}
-                    style={{ flex: 1, justifyContent: 'center', fontSize: 11 }}
+                    style={{ flex: 1, justifyContent: 'center', fontSize: 'calc(11px * var(--ui-font-scale, 1))' }}
                     onClick={() => setShowNodeVoltages((v) => !v)}
                   >
                     <Activity size={12} /> {showNodeVoltages ? 'Hide Voltages' : 'Show Voltages'}
                   </button>
                   <button
                     className="cad-tbtn"
-                    style={{ fontSize: 11 }}
+                    style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))' }}
                     onClick={() => setPinnedProbes([])}
                     disabled={pinnedProbes.length === 0}
                   >
@@ -4930,11 +4930,11 @@ export function App() {
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text-dim)' }}>
+                  <div style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-dim)' }}>
                     PINNED PROBES ({pinnedProbes.length})
                   </div>
                   {pinnedProbes.length === 0 ? (
-                    <div style={{ fontSize: 11, color: 'var(--text-dim)' }}>
+                    <div style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>
                       Select the Probe tool (P) and click any pin on the schematic to monitor its voltage here.
                     </div>
                   ) : (
@@ -4949,7 +4949,7 @@ export function App() {
                           borderRadius: 4,
                           background: 'var(--bg-header)',
                           border: '1px solid var(--border-subtle)',
-                          fontSize: 11,
+                          fontSize: 'calc(11px * var(--ui-font-scale, 1))',
                           fontFamily: 'var(--mono)',
                         }}
                       >
@@ -4963,7 +4963,7 @@ export function App() {
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text-dim)' }}>
+                  <div style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-dim)' }}>
                     COMPONENT TELEMETRY
                   </div>
                   {project.components.map((c) => {
@@ -4993,11 +4993,11 @@ export function App() {
                           borderRadius: 4,
                           background: 'var(--bg-header)',
                           border: '1px solid var(--border-subtle)',
-                          fontSize: 11,
+                          fontSize: 'calc(11px * var(--ui-font-scale, 1))',
                         }}
                       >
                         <span style={{ fontWeight: 600, color: 'var(--text-bright)' }}>{c.refDes}</span>
-                        <span style={{ color: 'var(--text-dim)', fontFamily: 'var(--mono)', fontSize: 10.5 }}>
+                        <span style={{ color: 'var(--text-dim)', fontFamily: 'var(--mono)', fontSize: 'calc(10.5px * var(--ui-font-scale, 1))' }}>
                           {statusText}
                         </span>
                       </div>
@@ -5107,15 +5107,15 @@ export function App() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
             <ComponentPreview kind={hoveredPartPopover.kind} width={34} height={24} />
             <div style={{ minWidth: 0 }}>
-              <div style={{ fontWeight: 600, fontSize: 12, color: 'var(--text-bright)', lineHeight: 1.25 }}>
+              <div style={{ fontWeight: 600, fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text-bright)', lineHeight: 1.25 }}>
                 {COMPONENT_LIBRARY[hoveredPartPopover.kind].name}
               </div>
-              <div style={{ fontSize: 10.5, color: 'var(--accent)', fontFamily: 'var(--mono)' }}>
+              <div style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--accent)', fontFamily: 'var(--mono)' }}>
                 {COMPONENT_LIBRARY[hoveredPartPopover.kind].prefix} · {COMPONENT_LIBRARY[hoveredPartPopover.kind].category}
               </div>
             </div>
           </div>
-          <div style={{ fontSize: 11.5, lineHeight: 1.45, color: 'var(--text)' }}>
+          <div style={{ fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', lineHeight: 1.45, color: 'var(--text)' }}>
             {getPlacementHint(hoveredPartPopover.kind)}
           </div>
         </div>
@@ -5424,7 +5424,7 @@ export function App() {
               {gerberSavedDir && (
                 <div
                   style={{
-                    fontSize: 11.5,
+                    fontSize: 'calc(11.5px * var(--ui-font-scale, 1))',
                     color: 'var(--green)',
                     display: 'flex',
                     justifyContent: 'space-between',
@@ -5492,7 +5492,7 @@ export function App() {
               </span>
             </div>
             <div className="cad-modal-body" style={{ gap: 14 }}>
-              <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.5, color: 'var(--text-main)' }}>
+              <p style={{ margin: 0, fontSize: 'calc(12.5px * var(--ui-font-scale, 1))', lineHeight: 1.5, color: 'var(--text-main)' }}>
                 {sim.running
                   ? 'A live circuit simulation is currently running'
                   : dirty
@@ -5543,11 +5543,11 @@ export function App() {
               </button>
             </div>
             <div className="cad-modal-body" style={{ gap: 12 }}>
-              <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--accent)' }}>
+              <div style={{ fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', fontWeight: 600, color: 'var(--accent)' }}>
                 LED Series Resistor &amp; Ohm&apos;s Law
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
-                <label style={{ fontSize: 11 }}>
+                <label style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))' }}>
                   Vs (V)
                   <input
                     type="number"
@@ -5557,7 +5557,7 @@ export function App() {
                     onChange={(e) => setCalcVs(Number(e.target.value))}
                   />
                 </label>
-                <label style={{ fontSize: 11 }}>
+                <label style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))' }}>
                   Vf (V)
                   <input
                     type="number"
@@ -5568,7 +5568,7 @@ export function App() {
                     onChange={(e) => setCalcVf(Number(e.target.value))}
                   />
                 </label>
-                <label style={{ fontSize: 11 }}>
+                <label style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))' }}>
                   If (mA)
                   <input
                     type="number"
@@ -5579,16 +5579,16 @@ export function App() {
                   />
                 </label>
               </div>
-              <div style={{ fontFamily: 'var(--mono)', fontSize: 11.5, padding: '6px 8px', background: 'var(--bg-dock)', borderRadius: 4 }}>
+              <div style={{ fontFamily: 'var(--mono)', fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', padding: '6px 8px', background: 'var(--bg-dock)', borderRadius: 4 }}>
                 R = {(((calcVs - calcVf) / (calcIfMa / 1000)) || 0).toFixed(1)} Ω · P_R ={' '}
                 {((Math.max(0, calcVs - calcVf) * calcIfMa)).toFixed(1)} mW
               </div>
 
-              <div style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--accent)', marginTop: 4 }}>
+              <div style={{ fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', fontWeight: 600, color: 'var(--accent)', marginTop: 4 }}>
                 Voltage Divider &amp; RC Filter
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
-                <label style={{ fontSize: 11 }}>
+                <label style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))' }}>
                   R1 (Ω)
                   <input
                     type="number"
@@ -5598,7 +5598,7 @@ export function App() {
                     onChange={(e) => setCalcR1(Math.max(1, Number(e.target.value)))}
                   />
                 </label>
-                <label style={{ fontSize: 11 }}>
+                <label style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))' }}>
                   R2 (Ω)
                   <input
                     type="number"
@@ -5608,7 +5608,7 @@ export function App() {
                     onChange={(e) => setCalcR2(Math.max(1, Number(e.target.value)))}
                   />
                 </label>
-                <label style={{ fontSize: 11 }}>
+                <label style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))' }}>
                   C (µF)
                   <input
                     type="number"
@@ -5619,7 +5619,7 @@ export function App() {
                   />
                 </label>
               </div>
-              <div style={{ fontFamily: 'var(--mono)', fontSize: 11.5, padding: '6px 8px', background: 'var(--bg-dock)', borderRadius: 4 }}>
+              <div style={{ fontFamily: 'var(--mono)', fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', padding: '6px 8px', background: 'var(--bg-dock)', borderRadius: 4 }}>
                 Vout = {((calcVs * calcR2) / (calcR1 + calcR2)).toFixed(3)} V · τ ={' '}
                 {(calcR1 * (calcCapUf * 1e-6) * 1000).toFixed(2)} ms · fc ={' '}
                 {(1 / (2 * Math.PI * calcR1 * (calcCapUf * 1e-6))).toFixed(2)} Hz

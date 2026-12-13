@@ -200,10 +200,10 @@ export const StartPage: React.FC<StartPageProps> = ({
         }}
       >
         <div style={{ padding: '4px 4px 12px' }}>
-          <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-bright)', letterSpacing: '-0.02em' }}>
+          <div style={{ fontSize: 'calc(16px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-bright)', letterSpacing: '-0.02em' }}>
             CirCAD
           </div>
-          <div style={{ fontSize: 11, color: 'var(--text-dim)' }}>Electronics Studio</div>
+          <div style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>Electronics Studio</div>
         </div>
 
         <button
@@ -225,7 +225,7 @@ export const StartPage: React.FC<StartPageProps> = ({
 
         <div style={{ height: 1, background: 'var(--border)', margin: '6px 0' }} />
 
-        <div style={{ fontSize: 10, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-dim)', padding: '2px 10px' }}>
+        <div style={{ fontSize: 'calc(10px * var(--ui-font-scale, 1))', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-dim)', padding: '2px 10px' }}>
           Workspace
         </div>
 
@@ -252,7 +252,7 @@ export const StartPage: React.FC<StartPageProps> = ({
                 borderLeft: active ? '3px solid var(--accent)' : '3px solid transparent',
                 color: active ? 'var(--text-active)' : 'var(--text)',
                 fontWeight: active ? 600 : 400,
-                fontSize: 12.5,
+                fontSize: 'calc(12.5px * var(--ui-font-scale, 1))',
                 cursor: 'pointer',
                 textAlign: 'left',
               }}
@@ -275,7 +275,7 @@ export const StartPage: React.FC<StartPageProps> = ({
             border: 'none',
             borderLeft: '3px solid transparent',
             color: 'var(--text)',
-            fontSize: 12.5,
+            fontSize: 'calc(12.5px * var(--ui-font-scale, 1))',
             cursor: 'pointer',
             textAlign: 'left',
           }}
@@ -295,14 +295,14 @@ export const StartPage: React.FC<StartPageProps> = ({
             borderRadius: 6,
             background: 'var(--bg-dock)',
             border: '1px solid var(--border-subtle)',
-            fontSize: 11,
+            fontSize: 'calc(11px * var(--ui-font-scale, 1))',
             color: 'var(--text-dim)',
             display: 'flex',
             flexDirection: 'column',
             gap: 4,
           }}
         >
-          <div style={{ fontWeight: 600, color: 'var(--text)', fontSize: 11.5 }}>Environment</div>
+          <div style={{ fontWeight: 600, color: 'var(--text)', fontSize: 'calc(11.5px * var(--ui-font-scale, 1))' }}>Environment</div>
           <div>Recent Projects: {recent.length}</div>
           <div>Boards Available: {BOARD_OPTIONS.length}</div>
           <div style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={baseDir}>
@@ -341,8 +341,8 @@ export const StartPage: React.FC<StartPageProps> = ({
         <main style={{ flex: 1, padding: '22px 28px', overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
             <div>
-              <h2 style={{ margin: 0, fontSize: 18, color: 'var(--text-bright)' }}>Supported Board Catalog</h2>
-              <div style={{ fontSize: 12, color: 'var(--text-dim)', marginTop: 2 }}>
+              <h2 style={{ margin: 0, fontSize: 'calc(18px * var(--ui-font-scale, 1))', color: 'var(--text-bright)' }}>Supported Board Catalog</h2>
+              <div style={{ fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginTop: 2 }}>
                 Click any board to select it for your new project and return to Home.
               </div>
             </div>
@@ -390,14 +390,14 @@ export const StartPage: React.FC<StartPageProps> = ({
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                    <span style={{ fontWeight: 600, fontSize: 12.5, color: 'var(--text-bright)' }}>{opt.name}</span>
-                    <span style={{ fontSize: 10.5, padding: '1px 6px', borderRadius: 4, background: 'var(--bg-active)', color: 'var(--accent)', fontWeight: 600 }}>
+                    <span style={{ fontWeight: 600, fontSize: 'calc(12.5px * var(--ui-font-scale, 1))', color: 'var(--text-bright)' }}>{opt.name}</span>
+                    <span style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', padding: '1px 6px', borderRadius: 4, background: 'var(--bg-active)', color: 'var(--accent)', fontWeight: 600 }}>
                       {opt.voltage}
                     </span>
                   </div>
-                  <div style={{ fontSize: 11.5, color: 'var(--text-dim)' }}>{opt.mcu}</div>
+                  <div style={{ fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>{opt.mcu}</div>
                   {isSel && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--accent)', fontWeight: 600 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 'calc(11px * var(--ui-font-scale, 1))', color: 'var(--accent)', fontWeight: 600 }}>
                       <CheckCircle2 size={12} /> Selected
                     </div>
                   )}
@@ -409,8 +409,8 @@ export const StartPage: React.FC<StartPageProps> = ({
       ) : homeTab === 'templates' ? (
         <main style={{ flex: 1, padding: '22px 28px', overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div>
-            <h2 style={{ margin: 0, fontSize: 18, color: 'var(--text-bright)' }}>Starter Templates</h2>
-            <div style={{ fontSize: 12, color: 'var(--text-dim)', marginTop: 2 }}>
+            <h2 style={{ margin: 0, fontSize: 'calc(18px * var(--ui-font-scale, 1))', color: 'var(--text-bright)' }}>Starter Templates</h2>
+            <div style={{ fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginTop: 2 }}>
               Choose a pre-configured microcontroller &amp; circuit template to jump straight in.
             </div>
           </div>
@@ -431,10 +431,10 @@ export const StartPage: React.FC<StartPageProps> = ({
                   style={{ justifyContent: 'space-between', gap: 10 }}
                 >
                   <div>
-                    <div style={{ fontWeight: 600, fontSize: 13.5, color: 'var(--text-bright)', marginBottom: 4 }}>
+                    <div style={{ fontWeight: 600, fontSize: 'calc(13.5px * var(--ui-font-scale, 1))', color: 'var(--text-bright)', marginBottom: 4 }}>
                       {tpl.title}
                     </div>
-                    <div style={{ fontSize: 12, color: 'var(--text-dim)', lineHeight: 1.45 }}>{tpl.desc}</div>
+                    <div style={{ fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', lineHeight: 1.45 }}>{tpl.desc}</div>
                   </div>
                   <button
                     className="adobe-pill-primary"
@@ -454,8 +454,8 @@ export const StartPage: React.FC<StartPageProps> = ({
       ) : homeTab === 'shortcuts' ? (
         <main style={{ flex: 1, padding: '22px 28px', overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div>
-            <h2 style={{ margin: 0, fontSize: 18, color: 'var(--text-bright)' }}>Keyboard Shortcuts &amp; Quick Guide</h2>
-            <div style={{ fontSize: 12, color: 'var(--text-dim)', marginTop: 2 }}>
+            <h2 style={{ margin: 0, fontSize: 'calc(18px * var(--ui-font-scale, 1))', color: 'var(--text-bright)' }}>Keyboard Shortcuts &amp; Quick Guide</h2>
+            <div style={{ fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginTop: 2 }}>
               Essential shortcuts for fast schematic capture, wiring, and PCB layout.
             </div>
           </div>
@@ -485,7 +485,7 @@ export const StartPage: React.FC<StartPageProps> = ({
                   borderRadius: 6,
                   background: 'var(--bg-dock)',
                   border: '1px solid var(--border-subtle)',
-                  fontSize: 12,
+                  fontSize: 'calc(12px * var(--ui-font-scale, 1))',
                 }}
               >
                 <span style={{ color: 'var(--text)' }}>{desc}</span>
@@ -496,7 +496,7 @@ export const StartPage: React.FC<StartPageProps> = ({
                     background: 'var(--bg-header)',
                     border: '1px solid var(--border-strong)',
                     fontFamily: 'var(--mono)',
-                    fontSize: 11,
+                    fontSize: 'calc(11px * var(--ui-font-scale, 1))',
                     color: 'var(--text-bright)',
                     whiteSpace: 'nowrap',
                   }}
@@ -528,7 +528,7 @@ export const StartPage: React.FC<StartPageProps> = ({
             <div className="adobe-section-header">
               <span>New Project</span>
               {selectedOpt && (
-                <span style={{ fontSize: 11.5, color: 'var(--accent)', fontWeight: 600 }}>
+                <span style={{ fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', color: 'var(--accent)', fontWeight: 600 }}>
                   {selectedOpt.voltage} Logic
                 </span>
               )}
@@ -562,7 +562,7 @@ export const StartPage: React.FC<StartPageProps> = ({
                   <div
                     style={{
                       marginTop: 6,
-                      fontSize: 11,
+                      fontSize: 'calc(11px * var(--ui-font-scale, 1))',
                       color: 'var(--text-dim)',
                       fontFamily: 'var(--mono)',
                     }}
@@ -573,10 +573,10 @@ export const StartPage: React.FC<StartPageProps> = ({
                   </div>
                 </>
               ) : (
-                <div style={{ textAlign: 'center', color: 'var(--text-dim)', fontSize: 12.5 }}>
+                <div style={{ textAlign: 'center', color: 'var(--text-dim)', fontSize: 'calc(12.5px * var(--ui-font-scale, 1))' }}>
                   <Layers size={28} style={{ opacity: 0.45, marginBottom: 6 }} />
                   <div>Blank Schematic &amp; PCB Workspace</div>
-                  <div style={{ fontSize: 11, marginTop: 2 }}>
+                  <div style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', marginTop: 2 }}>
                     Add any board, breadboard, or part from the workspace.
                   </div>
                 </div>
@@ -633,7 +633,7 @@ export const StartPage: React.FC<StartPageProps> = ({
               {selectedOpt && (
                 <div
                   style={{
-                    fontSize: 12,
+                    fontSize: 'calc(12px * var(--ui-font-scale, 1))',
                     color: 'var(--text-dim)',
                     background: 'var(--bg-dock)',
                     padding: '8px 10px',
@@ -693,19 +693,19 @@ export const StartPage: React.FC<StartPageProps> = ({
               <span>Workspace Highlights</span>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 12.5 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 'calc(12.5px * var(--ui-font-scale, 1))' }}>
                 <Cpu size={16} color="var(--accent)" />
                 <span>
                   <strong>20+ Real Boards &amp; Breadboards:</strong> Arduino, ESP32, RPi 4/5, Pico, Teensy, STM32 &amp; MB-102/400/170 breadboards.
                 </span>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 12.5 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 'calc(12.5px * var(--ui-font-scale, 1))' }}>
                 <Code2 size={16} color="var(--accent)" />
                 <span>
                   <strong>Multi-MCU Firmware:</strong> Create &amp; import multiple <code>.ino</code>, <code>.py</code> (MicroPython), or <code>.c</code> files per board.
                 </span>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 12.5 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 'calc(12.5px * var(--ui-font-scale, 1))' }}>
                 <Layers size={16} color="var(--accent)" />
                 <span>
                   <strong>Pro PCB &amp; Gerber Export:</strong> Multi-layer F.Cu/B.Cu routing, DRC, and RS-274X Gerber + Excellon drill export.
