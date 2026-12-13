@@ -72,8 +72,12 @@ export const PcbCanvas: React.FC<PcbCanvasProps> = ({
   useEffect(() => {
     if (!sim?.running) return;
     let rafId = 0;
-    const step = () => {
-      setAnimTick((t) => (t + 1) % 1000000);
+    let lastTs = 0;
+    const step = (ts: number) => {
+      if (ts - lastTs >= 32) {
+        lastTs = ts;
+        setAnimTick((t) => (t + 1) % 1000000);
+      }
       rafId = requestAnimationFrame(step);
     };
     rafId = requestAnimationFrame(step);
@@ -136,7 +140,7 @@ export const PcbCanvas: React.FC<PcbCanvasProps> = ({
     const container = containerRef.current;
     if (!canvas || !container) return;
 
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = container.clientWidth;
     const h = container.clientHeight;
     canvas.width = w * dpr;
@@ -319,8 +323,8 @@ export const PcbCanvas: React.FC<PcbCanvasProps> = ({
       const size = getRotatedSize(def.footprint.widthMm, def.footprint.heightMm, fp.rotation);
       const isSel = fp.componentId === selectedId;
 
-      // F.CrtYd (subtle amber) & F.SilkS (crisp white silkscreen)
-      ctx.strokeStyle = 'rgba(251, 191, 36, 0.28)';
+      // F.CrtYd (subtle amber) & F.SilkS (crisp white silkscreen) + Realistic Component Package Body
+      ctx.strokeStyle = 'rgba(251, 191, 36, 0.22)';
       ctx.lineWidth = 0.1;
       ctx.strokeRect(
         fp.xMm - size.width / 2 - 0.5,
@@ -328,6 +332,21 @@ export const PcbCanvas: React.FC<PcbCanvasProps> = ({
         size.width + 1.0,
         size.height + 1.0
       );
+
+      // Physical package body inside silkscreen
+      const bodyW = Math.max(2, size.width * 0.72);
+      const bodyH = Math.max(2, size.height * 0.72);
+      ctx.fillStyle =
+        fp.kind === 'resistor'
+          ? 'rgba(217, 185, 134, 0.85)'
+          : fp.kind === 'led' || fp.kind === 'rgb_led'
+          ? 'rgba(220, 38, 38, 0.78)'
+          : fp.kind === 'capacitor'
+          ? 'rgba(180, 83, 9, 0.8)'
+          : 'rgba(15, 23, 42, 0.86)';
+      ctx.beginPath();
+      ctx.roundRect(fp.xMm - bodyW / 2, fp.yMm - bodyH / 2, bodyW, bodyH, 0.6);
+      ctx.fill();
 
       ctx.strokeStyle = isSel ? '#fde047' : '#f8fafc';
       ctx.lineWidth = isSel ? 0.34 : 0.18;
@@ -337,6 +356,12 @@ export const PcbCanvas: React.FC<PcbCanvasProps> = ({
         size.width,
         size.height
       );
+
+      // Pin-1 silkscreen orientation dot
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.arc(fp.xMm - size.width / 2 + 1.1, fp.yMm - size.height / 2 + 1.1, 0.45, 0, Math.PI * 2);
+      ctx.fill();
 
       // RefDes label (white silkscreen)
       ctx.fillStyle = '#f8fafc';

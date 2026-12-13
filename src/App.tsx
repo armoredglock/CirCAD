@@ -2568,6 +2568,35 @@ export function App() {
           ))}
         </select>
 
+        {(viewMode === 'schematic' || viewMode === 'pcb') && (
+          <>
+            <div className="cad-sep" />
+            <button
+              className="cad-tbtn"
+              onClick={rotateSelected}
+              title="Rotate Selected 90° (R)"
+            >
+              <RotateCw size={13} /> Rotate
+            </button>
+            {viewMode === 'schematic' && (
+              <button
+                className="cad-tbtn"
+                onClick={mirrorSelected}
+                title="Mirror Selected Horizontally (M)"
+              >
+                <FlipHorizontal2 size={13} /> Mirror
+              </button>
+            )}
+            <button
+              className="cad-tbtn"
+              onClick={() => setZoomAction((z) => ({ type: 'reset', seq: (z?.seq ?? 0) + 1 }))}
+              title="Fit View to Canvas"
+            >
+              <Maximize2 size={13} /> Fit
+            </button>
+          </>
+        )}
+
         {viewMode === 'pcb' && (
           <>
             <div className="cad-sep" />
@@ -3047,7 +3076,13 @@ export function App() {
                           )}
                         </div>
                         {!isShCollapsed && (
-                          <div style={{ paddingLeft: 10 }}>
+                          <div
+                            style={{
+                              marginLeft: 10,
+                              paddingLeft: 8,
+                              borderLeft: '1px solid var(--border-subtle)',
+                            }}
+                          >
                             <button
                               className={`cad-tab ${isShActive && viewMode === 'schematic' ? 'active' : ''}`}
                               style={{ width: '100%', justifyContent: 'flex-start', borderRadius: 4, marginBottom: 1 }}
@@ -3058,7 +3093,7 @@ export function App() {
                                 setExplorerMenu({ x: e.clientX, y: e.clientY, type: 'sheet', id: sh.id, mode: 'schematic' });
                               }}
                             >
-                              <Cpu size={13} style={{ flexShrink: 0 }} /> {sh.name}.sch
+                              <Cpu size={13} style={{ flexShrink: 0, color: '#38bdf8' }} /> {sh.name}.sch
                             </button>
                             <button
                               className={`cad-tab ${isShActive && viewMode === 'pcb' ? 'active' : ''}`}
@@ -3070,7 +3105,7 @@ export function App() {
                                 setExplorerMenu({ x: e.clientX, y: e.clientY, type: 'sheet', id: sh.id, mode: 'pcb' });
                               }}
                             >
-                              <Layers size={13} style={{ flexShrink: 0 }} /> {sh.name}.pcb
+                              <Layers size={13} style={{ flexShrink: 0, color: '#22c55e' }} /> {sh.name}.pcb
                             </button>
                             {shFwList
                               .filter((f) => !explorerFilter.trim() || f.name.toLowerCase().includes(explorerFilter.trim().toLowerCase()))
@@ -3115,7 +3150,7 @@ export function App() {
                                           onDoubleClick={() => setRenamingItem({ type: 'fw', id: f.id, value: f.name })}
                                         >
                                           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                            <Code2 size={13} style={{ flexShrink: 0 }} /> {f.name}
+                                            <Code2 size={13} style={{ flexShrink: 0, color: '#f59e0b' }} /> {f.name}
                                           </span>
                                           {boardRef && (
                                             <span style={{ fontSize: 10, color: 'var(--accent)', fontFamily: 'var(--mono)', flexShrink: 0 }}>
@@ -3369,9 +3404,20 @@ export function App() {
             <div className="cad-bottom-grid">
               <div className="cad-console-pane">
                 <div className="cad-dock-header">
-                  <span>Serial Monitor ({sim.mcuEngineLabel})</span>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span style={{ fontFamily: 'var(--mono)', fontWeight: 400 }}>
+                  <span
+                    title={`Serial Monitor (${sim.mcuEngineLabel})`}
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    Serial Monitor · {sim.mcuEngineLabel}
+                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0, whiteSpace: 'nowrap' }}>
+                    <span style={{ fontFamily: 'var(--mono)', fontWeight: 400, fontSize: 10.5 }}>
                       {sim.simTimeMs}ms · {sim.cycles.toLocaleString()} cyc
                     </span>
                     {sim.serialOutput.length > 0 && (

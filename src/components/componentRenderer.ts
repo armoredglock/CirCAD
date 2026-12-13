@@ -154,8 +154,13 @@ export function drawRealisticComponent(
 
     ctx.fillStyle = labelCol;
     ctx.font = '600 11px "JetBrains Mono", Consolas, monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText(comp.refDes, cx, cy + 23);
+    if (comp.rotation === 90 || comp.rotation === 270) {
+      ctx.textAlign = 'left';
+      ctx.fillText(comp.refDes, cx + 15, cy + 4);
+    } else {
+      ctx.textAlign = 'center';
+      ctx.fillText(comp.refDes, cx, cy + 23);
+    }
     return true;
   }
 
@@ -201,8 +206,13 @@ export function drawRealisticComponent(
 
     ctx.fillStyle = labelCol;
     ctx.font = '600 11px "JetBrains Mono", Consolas, monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText(`${comp.refDes}${pressed ? ' [ON]' : ''}`, cx, cy + 24);
+    if (comp.rotation === 90 || comp.rotation === 270) {
+      ctx.textAlign = 'left';
+      ctx.fillText(`${comp.refDes}${pressed ? ' [ON]' : ''}`, cx + 19, cy + 4);
+    } else {
+      ctx.textAlign = 'center';
+      ctx.fillText(`${comp.refDes}${pressed ? ' [ON]' : ''}`, cx, cy + 24);
+    }
     return true;
   }
 
@@ -253,8 +263,13 @@ export function drawRealisticComponent(
 
     ctx.fillStyle = labelCol;
     ctx.font = '600 11px "JetBrains Mono", Consolas, monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText(`${comp.refDes} ${comp.props.capacitanceUf ?? 10}uF`, cx, cy - 15);
+    if (comp.rotation === 90 || comp.rotation === 270) {
+      ctx.textAlign = 'left';
+      ctx.fillText(`${comp.refDes} ${comp.props.capacitanceUf ?? 10}uF`, cx + 16, cy + 4);
+    } else {
+      ctx.textAlign = 'center';
+      ctx.fillText(`${comp.refDes} ${comp.props.capacitanceUf ?? 10}uF`, cx, cy - 15);
+    }
     return true;
   }
 

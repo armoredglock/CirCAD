@@ -269,7 +269,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
     const container = containerRef.current;
     if (!canvas || !container) return;
 
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = container.clientWidth;
     const h = container.clientHeight;
     canvas.width = w * dpr;
@@ -1258,11 +1258,29 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
       );
     }
 
-    // Live node voltage badges when enabled or Probe tool is active
+    // Live node voltage badges with collision-free placement
     if ((showNodeVoltages || tool === 'probe') && sim.pinVoltages) {
       ctx.font = 'bold 9px "JetBrains Mono", Consolas, monospace';
       ctx.textAlign = 'center';
       const seenPts = new Set<string>();
+      const placedBoxes: Array<{ x: number; y: number; w: number; h: number }> = [];
+      const overlaps = (ax: number, ay: number, aw: number, ah: number) =>
+        placedBoxes.some(
+          (b) => ax < b.x + b.w && ax + aw > b.x && ay < b.y + b.h && ay + ah > b.y
+        );
+      const candidates = [
+        [0, -14],
+        [0, 14],
+        [0, -29],
+        [0, 29],
+        [26, -14],
+        [-26, -14],
+        [26, 14],
+        [-26, 14],
+        [0, -44],
+        [0, 44],
+      ];
+
       for (const comp of components) {
         const def = COMPONENT_LIBRARY[comp.kind];
         for (const pin of def.pins) {
@@ -1273,19 +1291,50 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
           const ptKey = `${pos.x},${pos.y}`;
           if (seenPts.has(ptKey)) continue;
           seenPts.add(ptKey);
-          const bx = pos.x * GRID_PX;
-          const by = pos.y * GRID_PX - 12;
+
+          const pinX = pos.x * GRID_PX;
+          const pinY = pos.y * GRID_PX;
           const txt = `${v.toFixed(2)}V`;
           const bw = ctx.measureText(txt).width + 8;
-          ctx.fillStyle = v > 2.0 ? '#eff6ff' : '#f8fafc';
-          ctx.strokeStyle = v > 2.0 ? '#2563eb' : '#94a3b8';
+          const bh = 13;
+
+          let bx = pinX;
+          let by = pinY - 14;
+          for (const [ox, oy] of candidates) {
+            const tx = pinX + ox;
+            const ty = pinY + oy;
+            if (!overlaps(tx - bw / 2 - 2, ty - bh / 2 - 2, bw + 4, bh + 4)) {
+              bx = tx;
+              by = ty;
+              break;
+            }
+          }
+          placedBoxes.push({ x: bx - bw / 2 - 2, y: by - bh / 2 - 2, w: bw + 4, h: bh + 4 });
+
+          if (Math.hypot(bx - pinX, by - pinY) > 17) {
+            ctx.strokeStyle = v > 2.0 ? 'rgba(59, 130, 246, 0.55)' : 'rgba(148, 163, 184, 0.5)';
+            ctx.lineWidth = 0.8;
+            ctx.beginPath();
+            ctx.moveTo(pinX, pinY);
+            ctx.lineTo(bx, by);
+            ctx.stroke();
+          }
+
+          ctx.fillStyle = isDark
+            ? v > 2.0
+              ? 'rgba(30, 58, 138, 0.94)'
+              : 'rgba(30, 41, 59, 0.94)'
+            : v > 2.0
+            ? '#eff6ff'
+            : '#f8fafc';
+          ctx.strokeStyle = v > 2.0 ? '#3b82f6' : isDark ? '#475569' : '#94a3b8';
           ctx.lineWidth = 1;
           ctx.beginPath();
-          ctx.roundRect(bx - bw / 2, by - 7, bw, 13, 3);
+          ctx.roundRect(bx - bw / 2, by - bh / 2, bw, bh, 3);
           ctx.fill();
           ctx.stroke();
-          ctx.fillStyle = v > 2.0 ? '#1d4ed8' : '#475569';
-          ctx.fillText(txt, bx, by + 2.5);
+          ctx.fillStyle = isDark ? (v > 2.0 ? '#93c5fd' : '#cbd5e1') : v > 2.0 ? '#1d4ed8' : '#475569';
+          ctx.fillText(txt, bx, by + 3);
         }
       }
     }
