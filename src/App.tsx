@@ -519,6 +519,12 @@ export function App() {
   const [uiFontSize, setUiFontSize] = useState<number>(() =>
     Number(localStorage.getItem('cf_uiFontSize') || 13.5)
   );
+  const [accentPreset, setAccentPreset] = useState<string>(
+    () => localStorage.getItem('cf_accentColor') || '#0078d4'
+  );
+  const [uiFontFamily, setUiFontFamily] = useState<string>(
+    () => localStorage.getItem('cf_uiFontFamily') || 'system'
+  );
   const [autoSaveOnSim, setAutoSaveOnSim] = useState<boolean>(
     () => localStorage.getItem('cf_autoSaveOnSim') === 'true'
   );
@@ -602,6 +608,32 @@ export function App() {
       // ignore
     }
   }, [uiFontSize]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty('--accent', accentPreset);
+    root.style.setProperty('--accent-hover', accentPreset);
+    root.style.accentColor = accentPreset;
+    try {
+      localStorage.setItem('cf_accentColor', accentPreset);
+    } catch {
+      // ignore
+    }
+  }, [accentPreset, theme]);
+
+  useEffect(() => {
+    const fontMap: Record<string, string> = {
+      system: "'Segoe UI Variable Text', 'Segoe UI', -apple-system, BlinkMacSystemFont, system-ui, sans-serif",
+      inter: "'Inter', 'Segoe UI', system-ui, sans-serif",
+      mono: "'JetBrains Mono', 'Cascadia Code', Consolas, monospace",
+    };
+    document.documentElement.style.setProperty('--sans', fontMap[uiFontFamily] ?? fontMap.system);
+    try {
+      localStorage.setItem('cf_uiFontFamily', uiFontFamily);
+    } catch {
+      // ignore
+    }
+  }, [uiFontFamily]);
   const [zoomAction, setZoomAction] = useState<{ type: 'in' | 'out' | 'reset'; seq: number } | null>(
     null
   );
@@ -1679,6 +1711,50 @@ export function App() {
                       Reset
                     </button>
                   </div>
+                </td>
+              </tr>
+              <tr>
+                <td>Accent Color</td>
+                <td>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    {[
+                      ['#0078d4', 'VS Code Blue'],
+                      ['#10b981', 'Emerald'],
+                      ['#8b5cf6', 'Violet'],
+                      ['#f59e0b', 'Amber'],
+                      ['#e11d48', 'Crimson'],
+                    ].map(([hex, name]) => (
+                      <button
+                        key={hex}
+                        title={name}
+                        onClick={() => setAccentPreset(hex)}
+                        style={{
+                          width: 22,
+                          height: 22,
+                          borderRadius: '50%',
+                          background: hex,
+                          border: accentPreset === hex ? '2px solid var(--text-bright)' : '2px solid transparent',
+                          cursor: 'pointer',
+                          boxShadow: accentPreset === hex ? '0 0 0 2px var(--accent)' : 'none',
+                        }}
+                      />
+                    ))}
+                  </div>
+                </td>
+              </tr>
+              <tr>
+                <td>UI Font Family</td>
+                <td>
+                  <select
+                    className="cad-select"
+                    style={{ width: '100%' }}
+                    value={uiFontFamily}
+                    onChange={(e) => setUiFontFamily(e.target.value)}
+                  >
+                    <option value="system">Segoe UI / System (Default)</option>
+                    <option value="inter">Inter Clean</option>
+                    <option value="mono">JetBrains Mono</option>
+                  </select>
                 </td>
               </tr>
               <tr>

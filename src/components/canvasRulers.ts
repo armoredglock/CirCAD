@@ -193,25 +193,5 @@ export function drawCanvasRulers({
   ctx.lineTo(rulerW + 0.5, height);
   ctx.stroke();
 
-  // Live cursor coordinate pill (top-left next to ruler intersection)
-  if (cursorWorld) {
-    const coordText = `X ${cursorWorld.x.toFixed(unitLabel === 'mm' ? 1 : 0)}  Y ${cursorWorld.y.toFixed(unitLabel === 'mm' ? 1 : 0)} ${unitLabel}`;
-    ctx.font = '600 10px Consolas, "JetBrains Mono", monospace';
-    const textW = ctx.measureText(coordText).width;
-    const bx = rulerW + 8;
-    const by = rulerH + 8;
-    ctx.fillStyle = dark ? 'rgba(24, 24, 27, 0.86)' : 'rgba(255, 255, 255, 0.9)';
-    ctx.strokeStyle = border;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.roundRect(bx, by, textW + 14, 20, 4);
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = accent;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(coordText, bx + 7, by + 10);
-  }
-
   ctx.restore();
 }
