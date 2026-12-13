@@ -11,6 +11,8 @@ export interface DrivenPin {
 export interface TransientState {
   capVoltages: Record<string, number>;
   indCurrents: Record<string, number>;
+  timer555Q?: Record<string, boolean>;
+  blownFuses?: Record<string, boolean>;
 }
 
 export interface SolveResult {
@@ -197,8 +199,11 @@ export function solveCircuit(
 
   let voltages = new Array<number>(n).fill(0);
   const ledConducting = new Map<string, boolean>();
+  const nextTimer555Q: Record<string, boolean> = { ...(prevState?.timer555Q ?? {}) };
+  const nextBlownFuses: Record<string, boolean> = { ...(prevState?.blownFuses ?? {}) };
 
-  for (let iter = 0; iter < 6; iter++) {
+  for (let iter = 0; iter < 12; iter++) {
+    const prevVoltages = voltages;
     const G: number[][] = Array.from({ length: n }, () => new Array<number>(n).fill(1e-9));
     const I = new Array<number>(n).fill(0);
 
@@ -254,7 +259,8 @@ export function solveCircuit(
           stampResistor(p1, p2, 0.1);
         }
       } else if (comp.kind === 'fuse') {
-        stampResistor(getNet(comp.id, '1'), getNet(comp.id, '2'), 0.1);
+        const isBlown = Boolean(nextBlownFuses[comp.id]);
+        stampResistor(getNet(comp.id, '1'), getNet(comp.id, '2'), isBlown ? 1e8 : 0.1);
       } else if (comp.kind === 'voltmeter') {
         stampResistor(getNet(comp.id, '+'), getNet(comp.id, '-'), 1e7);
       } else if (comp.kind === 'thermistor_ntc') {
@@ -410,7 +416,118 @@ export function solveCircuit(
         const vb = b >= 0 ? voltages[b] : 0;
         const ve = e >= 0 ? voltages[e] : 0;
         const on = iter > 0 && vb - ve > 0.65;
+        if (on && b >= 0 && e >= 0) {
+          // Base-emitter forward diode drop (~0.65V)
+          const gBe = 1 / 1000;
+          G[b][b] += gBe;
+          G[e][e] += gBe;
+          G[b][e] -= gBe;
+          G[e][b] -= gBe;
+          I[b] += 0.65 * gBe;
+          I[e] -= 0.65 * gBe;
+        }
         stampResistor(c, e, on ? 10 : 1e8);
+      } else if (comp.kind === 'pnp_transistor') {
+        const b = getNet(comp.id, 'B');
+        const c = getNet(comp.id, 'C');
+        const e = getNet(comp.id, 'E');
+        const vb = b >= 0 ? voltages[b] : 0;
+        const ve = e >= 0 ? voltages[e] : 0;
+        const on = iter > 0 && ve - vb > 0.65;
+        if (on && e >= 0 && b >= 0) {
+          const gEb = 1 / 1000;
+          G[e][e] += gEb;
+          G[b][b] += gEb;
+          G[e][b] -= gEb;
+          G[b][e] -= gEb;
+          I[e] += 0.65 * gEb;
+          I[b] -= 0.65 * gEb;
+        }
+        stampResistor(e, c, on ? 10 : 1e8);
+      } else if (comp.kind === 'zener_diode') {
+        const a = getNet(comp.id, 'A');
+        const k = getNet(comp.id, 'K');
+        const va = a >= 0 ? voltages[a] : 0;
+        const vk = k >= 0 ? voltages[k] : 0;
+        const vz = Math.max(1.2, Number(comp.props.breakdownV ?? 5.1));
+        const vf = 0.7;
+        if (iter > 0 && va - vk > vf && a >= 0 && k >= 0) {
+          const g = 1 / 10;
+          G[a][a] += g;
+          G[k][k] += g;
+          G[a][k] -= g;
+          G[k][a] -= g;
+          I[a] += vf * g;
+          I[k] -= vf * g;
+        } else if (iter > 0 && vk - va > vz && a >= 0 && k >= 0) {
+          // Reverse Zener breakdown clamping K above A by Vz
+          const g = 1 / 10;
+          G[k][k] += g;
+          G[a][a] += g;
+          G[k][a] -= g;
+          G[a][k] -= g;
+          I[k] += vz * g;
+          I[a] -= vz * g;
+        } else {
+          stampResistor(a, k, 1e8);
+        }
+      } else if (comp.kind === 'opamp') {
+        const inP = getNet(comp.id, 'IN+');
+        const inM = getNet(comp.id, 'IN-');
+        const out = getNet(comp.id, 'OUT');
+        const vp = inP >= 0 ? voltages[inP] : 0;
+        const vm = inM >= 0 ? voltages[inM] : 0;
+        if (out >= 0) {
+          const vMax = Number(comp.props.vcc ?? 5.0);
+          const vMin = Number(comp.props.vee ?? 0.0);
+          const g = 1 / 50;
+          const A = 1000;
+          const rawOut = (vp - vm) * A;
+          if (iter > 0 && rawOut > vMax) {
+            G[out][out] += g;
+            I[out] += vMax * g;
+          } else if (iter > 0 && rawOut < vMin) {
+            G[out][out] += g;
+            I[out] += vMin * g;
+          } else {
+            G[out][out] += g;
+            if (inP >= 0) G[out][inP] -= A * g;
+            if (inM >= 0) G[out][inM] += A * g;
+          }
+        }
+      } else if (comp.kind === 'timer_555') {
+        const gndNet = getNet(comp.id, 'GND');
+        const trigNet = getNet(comp.id, 'TRIG');
+        const outNet = getNet(comp.id, 'OUT');
+        const rstNet = getNet(comp.id, 'RST');
+        const vccNet = getNet(comp.id, 'VCC');
+        const disNet = getNet(comp.id, 'DIS');
+        const thrsNet = getNet(comp.id, 'THRS');
+        const ctrlNet = getNet(comp.id, 'CTRL');
+        const vcc = vccNet >= 0 ? voltages[vccNet] : 0;
+        const gnd = gndNet >= 0 ? voltages[gndNet] : 0;
+        if (vcc - gnd >= 4.0) {
+          const vCtrl = ctrlNet >= 0 ? voltages[ctrlNet] : gnd + ((vcc - gnd) * 2) / 3;
+          const vTrigThresh = gnd + (vCtrl - gnd) * 0.5;
+          let q = Boolean(nextTimer555Q[comp.id]);
+          if (iter === 1) {
+            const vRst = rstNet >= 0 ? voltages[rstNet] : vcc;
+            const vThrs = thrsNet >= 0 ? voltages[thrsNet] : gnd;
+            const vTrig = trigNet >= 0 ? voltages[trigNet] : vcc;
+            if (vRst < gnd + 0.7) q = false;
+            else if (vThrs > vCtrl) q = false;
+            else if (vTrig < vTrigThresh) q = true;
+            nextTimer555Q[comp.id] = q;
+          }
+          if (outNet >= 0) {
+            const gOut = 1 / 25;
+            G[outNet][outNet] += gOut;
+            I[outNet] += (q ? Math.max(gnd, vcc - 1.2) : gnd) * gOut;
+          }
+          if (disNet >= 0 && gndNet >= 0) {
+            stampResistor(disNet, gndNet, q ? 1e8 : 0.5);
+          }
+        }
       } else if (comp.kind === 'nmos_fet') {
         const g = getNet(comp.id, 'G');
         const d = getNet(comp.id, 'D');
@@ -537,6 +654,14 @@ export function solveCircuit(
     }
 
     voltages = solveLinearSystem(G, I);
+    if (iter > 1) {
+      let maxDelta = 0;
+      for (let i = 0; i < n; i++) {
+        const d = Math.abs(voltages[i] - prevVoltages[i]);
+        if (d > maxDelta) maxDelta = d;
+      }
+      if (maxDelta < 1e-4) break;
+    }
   }
 
   const netVoltages: Record<string, number> = {};
@@ -555,7 +680,12 @@ export function solveCircuit(
   const componentCurrentsMa: Record<string, number> = {};
   const componentPowerMw: Record<string, number> = {};
   const pinVoltages: Record<string, number> = {};
-  const nextTransientState: TransientState = { capVoltages: {}, indCurrents: {} };
+  const nextTransientState: TransientState = {
+    capVoltages: {},
+    indCurrents: {},
+    timer555Q: nextTimer555Q,
+    blownFuses: nextBlownFuses,
+  };
 
   for (const [key, netName] of pinToNet.entries()) {
     const idx = netIndex.get(netName);
@@ -627,12 +757,58 @@ export function solveCircuit(
     } else if (comp.kind === 'buzzer') {
       const vp = getNet(comp.id, '+') >= 0 ? voltages[getNet(comp.id, '+')] : 0;
       const vn = getNet(comp.id, '-') >= 0 ? voltages[getNet(comp.id, '-')] : 0;
-      buzzerActive[comp.id] = Math.abs(vp - vn) > 1.8;
+      const diff = vp - vn;
+      const iMa = (diff / 150) * 1000;
+      componentCurrentsMa[comp.id] = Number(iMa.toFixed(2));
+      componentPowerMw[comp.id] = Number(Math.abs(diff * iMa).toFixed(2));
+      buzzerActive[comp.id] = Math.abs(diff) > 1.8;
     } else if (comp.kind === 'dc_motor') {
       const vp = getNet(comp.id, '+') >= 0 ? voltages[getNet(comp.id, '+')] : 0;
       const vn = getNet(comp.id, '-') >= 0 ? voltages[getNet(comp.id, '-')] : 0;
       const diff = vp - vn;
+      const iMa = (diff / 24) * 1000;
+      componentCurrentsMa[comp.id] = Number(iMa.toFixed(2));
+      componentPowerMw[comp.id] = Number(Math.abs(diff * iMa).toFixed(2));
       motorSpeed[comp.id] = Math.abs(diff) > 0.5 ? Math.max(-1, Math.min(1, diff / 5.0)) : 0;
+    } else if (comp.kind === 'fuse') {
+      const v1 = getNet(comp.id, '1') >= 0 ? voltages[getNet(comp.id, '1')] : 0;
+      const v2 = getNet(comp.id, '2') >= 0 ? voltages[getNet(comp.id, '2')] : 0;
+      const ratingMa = Math.max(10, Number(comp.props.ratingMa ?? 500));
+      if (nextBlownFuses[comp.id]) {
+        componentCurrentsMa[comp.id] = 0;
+        componentPowerMw[comp.id] = 0;
+        blownComponents[comp.id] = `Fuse blown (> ${ratingMa} mA)`;
+      } else {
+        const iMa = (Math.abs(v1 - v2) / 0.1) * 1000;
+        componentCurrentsMa[comp.id] = Number(iMa.toFixed(2));
+        componentPowerMw[comp.id] = Number((Math.abs(v1 - v2) * iMa).toFixed(2));
+        if (iMa > ratingMa) {
+          nextBlownFuses[comp.id] = true;
+          blownComponents[comp.id] = `Fuse blown (${iMa.toFixed(0)} mA > ${ratingMa} mA)`;
+        }
+      }
+    } else if (comp.kind === 'zener_diode') {
+      const a = getNet(comp.id, 'A');
+      const k = getNet(comp.id, 'K');
+      const va = a >= 0 ? voltages[a] : 0;
+      const vk = k >= 0 ? voltages[k] : 0;
+      const vz = Math.max(1.2, Number(comp.props.breakdownV ?? 5.1));
+      let iMa = 0;
+      if (va - vk > 0.7) iMa = ((va - vk - 0.7) / 10) * 1000;
+      else if (vk - va > vz) iMa = -((vk - va - vz) / 10) * 1000;
+      componentCurrentsMa[comp.id] = Number(iMa.toFixed(2));
+      componentPowerMw[comp.id] = Number(Math.abs((va - vk) * iMa).toFixed(2));
+    } else if (comp.kind === 'potentiometer') {
+      const v1 = getNet(comp.id, '1') >= 0 ? voltages[getNet(comp.id, '1')] : 0;
+      const vw = getNet(comp.id, 'W') >= 0 ? voltages[getNet(comp.id, 'W')] : 0;
+      const v2 = getNet(comp.id, '2') >= 0 ? voltages[getNet(comp.id, '2')] : 0;
+      const totalR = Math.max(10, Number(comp.props.resistanceOhms ?? 10000));
+      const wiper = Math.min(0.99, Math.max(0.01, Number(comp.props.wiper ?? 0.5)));
+      const i1 = (v1 - vw) / (totalR * wiper);
+      const i2 = (vw - v2) / (totalR * (1 - wiper));
+      const pMw = (Math.abs((v1 - vw) * i1) + Math.abs((vw - v2) * i2)) * 1000;
+      componentCurrentsMa[comp.id] = Number((Math.max(Math.abs(i1), Math.abs(i2)) * 1000).toFixed(3));
+      componentPowerMw[comp.id] = Number(pMw.toFixed(3));
     } else if (
       comp.kind === 'solenoid' ||
       comp.kind === 'fan_dc' ||

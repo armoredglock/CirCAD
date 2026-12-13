@@ -123,4 +123,61 @@ describe('CircuitForge Core Engines', () => {
     expect(solved.blownComponents['d1']).toBeDefined();
     expect(solved.ledBrightness['d1']).toBe(0);
   });
+
+  it('regulates voltage accurately with a Zener diode and resistor divider', () => {
+    // 9V -> R1(1k) -> Zener K, Zener A -> GND
+    const components: SchematicComponent[] = [
+      { id: 'v1', refDes: 'VCC', kind: 'vcc', x: 0, y: 0, rotation: 0, props: { voltage: 9 } },
+      { id: 'r1', refDes: 'R1', kind: 'resistor', x: 4, y: 0, rotation: 0, props: { resistanceOhms: 1000 } },
+      { id: 'dz1', refDes: 'DZ1', kind: 'zener_diode', x: 10, y: 0, rotation: 0, props: { breakdownV: 5.1 } },
+      { id: 'g1', refDes: 'GND', kind: 'gnd', x: 16, y: 0, rotation: 0, props: {} },
+    ];
+    // VCC(1,2) -> R1.1(4,1); R1.2(8,1) -> (8,0) -> (14,0) -> DZ1.K(14,1); DZ1.A(10,1) -> GND(17,0)
+    const wires = [
+      { id: 'w1', points: [{ x: 1, y: 2 }, { x: 4, y: 1 }] },
+      { id: 'w2', points: [{ x: 8, y: 1 }, { x: 8, y: 0 }, { x: 14, y: 0 }, { x: 14, y: 1 }] },
+      { id: 'w3', points: [{ x: 10, y: 1 }, { x: 17, y: 0 }] },
+    ];
+    const nets = extractNetlist(components, wires);
+    const solved = solveCircuit(components, nets, []);
+    expect(solved.pinVoltages['dz1:K']).toBeGreaterThan(5.0);
+    expect(solved.pinVoltages['dz1:K']).toBeLessThan(5.3);
+  });
+
+  it('solves an op-amp voltage follower accurately', () => {
+    const components: SchematicComponent[] = [
+      { id: 'v1', refDes: 'VCC', kind: 'vcc', x: 0, y: 0, rotation: 0, props: { voltage: 3.0 } },
+      { id: 'u1', refDes: 'U1', kind: 'opamp', x: 4, y: 0, rotation: 0, props: { vcc: 5, vee: 0 } },
+    ];
+    // VCC(1,2) -> U1.IN+(4,1); U1.OUT(9,2) -> U1.IN-(4,3)
+    const wires = [
+      { id: 'w1', points: [{ x: 1, y: 2 }, { x: 4, y: 1 }] },
+      { id: 'w2', points: [{ x: 9, y: 2 }, { x: 4, y: 3 }] },
+    ];
+    const nets = extractNetlist(components, wires);
+    const solved = solveCircuit(components, nets, []);
+    expect(solved.pinVoltages['u1:OUT']).toBeCloseTo(3.0, 1);
+  });
+
+  it('blows a fuse on overcurrent and opens the circuit on the next step', () => {
+    const components: SchematicComponent[] = [
+      { id: 'v1', refDes: 'VCC', kind: 'vcc', x: 0, y: 0, rotation: 0, props: { voltage: 9 } },
+      { id: 'f1', refDes: 'F1', kind: 'fuse', x: 4, y: 0, rotation: 0, props: { ratingMa: 500 } },
+      { id: 'r1', refDes: 'R1', kind: 'resistor', x: 10, y: 0, rotation: 0, props: { resistanceOhms: 5 } },
+      { id: 'g1', refDes: 'GND', kind: 'gnd', x: 16, y: 0, rotation: 0, props: {} },
+    ];
+    // VCC(1,2) -> F1.1(4,1); F1.2(8,1) -> R1.1(10,1); R1.2(14,1) -> GND(17,0)
+    const wires = [
+      { id: 'w1', points: [{ x: 1, y: 2 }, { x: 4, y: 1 }] },
+      { id: 'w2', points: [{ x: 8, y: 1 }, { x: 10, y: 1 }] },
+      { id: 'w3', points: [{ x: 14, y: 1 }, { x: 17, y: 0 }] },
+    ];
+    const nets = extractNetlist(components, wires);
+    const step1 = solveCircuit(components, nets, []);
+    expect(step1.blownComponents['f1']).toBeDefined();
+    expect(step1.nextTransientState.blownFuses?.['f1']).toBe(true);
+
+    const step2 = solveCircuit(components, nets, [], step1.nextTransientState, 0.04);
+    expect(step2.componentCurrentsMa['r1']).toBeLessThan(0.01);
+  });
 });
