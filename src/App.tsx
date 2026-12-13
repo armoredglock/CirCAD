@@ -2058,7 +2058,7 @@ export function App() {
         <div className="cad-modal-body" style={{ padding: 16, gap: 12 }}>
           <div>
             <div style={{ fontSize: 'calc(15px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-bright)' }}>
-              CirCAD v0.4.0
+              CirCAD v0.5.0
             </div>
             <div style={{ fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginTop: 2 }}>
               Desktop Schematic Capture, PCB Layout &amp; Multi-MCU Circuit Simulator
