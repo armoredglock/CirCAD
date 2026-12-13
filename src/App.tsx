@@ -83,9 +83,11 @@ import {
 } from './engine/sketchRunner';
 import { COMPONENT_LIBRARY } from './library/components';
 import {
+  createProjectFolder,
   exportGerbersToFolder,
   openFolderInOS,
   openProjectFolder,
+  pickDirectory,
   saveProjectToFolder,
 } from './services/projectStorage';
 import type {
@@ -366,6 +368,7 @@ export function App() {
   });
   const [calcOpen, setCalcOpen] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const [bomOpen, setBomOpen] = useState(false);
   const [calcVs, setCalcVs] = useState(5);
   const [calcVf, setCalcVf] = useState(2);
@@ -788,13 +791,36 @@ export function App() {
     [updateProject]
   );
 
-  const handleSaveProject = useCallback(async () => {
-    if (!project || !projectFolder) return;
+  const handleSaveProject = useCallback(async (): Promise<boolean> => {
+    if (!project) return false;
+    if (!projectFolder) {
+      const chosenDir = await pickDirectory();
+      if (!chosenDir) return false;
+      const { folderPath } = await createProjectFolder(chosenDir, project.name, project, boardLabel);
+      setProjectFolder(folderPath);
+      setDirty(false);
+      setStatusNotice(`Saved to ${folderPath}`);
+      window.setTimeout(() => setStatusNotice(null), 2500);
+      return true;
+    }
     await saveProjectToFolder(projectFolder, project, boardLabel);
     setDirty(false);
     setStatusNotice(`Saved to ${projectFolder}`);
     window.setTimeout(() => setStatusNotice(null), 2500);
+    return true;
   }, [project, projectFolder, boardLabel]);
+
+  const handleSaveProjectAs = useCallback(async (): Promise<boolean> => {
+    if (!project) return false;
+    const chosenDir = await pickDirectory();
+    if (!chosenDir) return false;
+    const { folderPath } = await createProjectFolder(chosenDir, project.name, project, boardLabel);
+    setProjectFolder(folderPath);
+    setDirty(false);
+    setStatusNotice(`Saved to ${folderPath}`);
+    window.setTimeout(() => setStatusNotice(null), 2500);
+    return true;
+  }, [project, boardLabel]);
 
   useEffect(() => {
     if (!autosaveIntervalSec || !project || !projectFolder || !dirty) return;
@@ -1262,7 +1288,7 @@ export function App() {
     setRedoStack([]);
     setSelectedId(null);
     setProject(migratedProj);
-    setProjectFolder(folderPath);
+    setProjectFolder(folderPath || null);
     setBoardLabel(label);
     setDirty(false);
     setViewMode('schematic');
@@ -1350,9 +1376,9 @@ export function App() {
 
   const handleConfirmLeave = async (saveFirst: boolean) => {
     const action = leaveConfirmAction;
-    if (saveFirst && project && projectFolder) {
-      await saveProjectToFolder(projectFolder, project, boardLabel);
-      setDirty(false);
+    if (saveFirst && project) {
+      const saved = await handleSaveProject();
+      if (!saved) return;
     }
     setLeaveConfirmAction(null);
     if (action === 'app-close') {
@@ -2016,6 +2042,58 @@ export function App() {
     </div>
   ) : null;
 
+  const aboutModal = aboutOpen ? (
+    <div className="cad-modal-backdrop" onClick={() => setAboutOpen(false)}>
+      <div className="cad-modal" style={{ width: 460, maxWidth: '94vw' }} onClick={(e) => e.stopPropagation()}>
+        <div className="cad-modal-header" style={{ padding: '12px 16px' }}>
+          <span>About CirCAD</span>
+          <button
+            className="cad-tbtn"
+            style={{ height: 24, padding: '0 6px' }}
+            onClick={() => setAboutOpen(false)}
+          >
+            <X size={13} />
+          </button>
+        </div>
+        <div className="cad-modal-body" style={{ padding: 16, gap: 12 }}>
+          <div>
+            <div style={{ fontSize: 'calc(15px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-bright)' }}>
+              CirCAD v0.4.0
+            </div>
+            <div style={{ fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginTop: 2 }}>
+              Desktop Schematic Capture, PCB Layout &amp; Multi-MCU Circuit Simulator
+            </div>
+          </div>
+
+          <div style={{ padding: '10px 12px', borderRadius: 6, background: 'var(--bg-dock)', border: '1px solid var(--border-subtle)' }}>
+            <div style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--accent)', marginBottom: 4 }}>
+              AIM
+            </div>
+            <div style={{ fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text)', lineHeight: 1.5 }}>
+              To provide an offline, lightweight desktop tool where students, makers, and hardware engineers can draw schematics, write microcontroller code, test circuit behavior, lay out PCBs, and export Gerber or PDF files in one place.
+            </div>
+          </div>
+
+          <div style={{ padding: '10px 12px', borderRadius: 6, background: 'var(--bg-dock)', border: '1px solid var(--border-subtle)' }}>
+            <div style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--accent)', marginBottom: 4 }}>
+              DEVELOPER
+            </div>
+            <div style={{ fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text)', lineHeight: 1.5 }}>
+              Built by <strong>Sagnik Datta</strong> (armoredglock).
+            </div>
+            <button
+              className="cad-tbtn"
+              style={{ marginTop: 8, height: 26 }}
+              onClick={() => void window.circuitCAD?.openExternal?.('https://github.com/armoredglock/CirCAD')}
+            >
+              github.com/armoredglock/CirCAD
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  ) : null;
+
   if (!project) {
     return (
       <>
@@ -2024,9 +2102,11 @@ export function App() {
           theme={theme}
           onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
           onOpenSettings={() => setSettingsOpen(true)}
+          onOpenAbout={() => setAboutOpen(true)}
         />
         {settingsModal}
         {updateModal}
+        {aboutModal}
       </>
     );
   }
@@ -2466,12 +2546,21 @@ export function App() {
               <button
                 className="cad-menu-action"
                 onClick={() => {
-                  handleSaveProject();
+                  void handleSaveProject();
                   setOpenMenu(null);
                 }}
               >
                 <span>Save Project</span>
                 <span className="cad-shortcut">Ctrl+S</span>
+              </button>
+              <button
+                className="cad-menu-action"
+                onClick={() => {
+                  void handleSaveProjectAs();
+                  setOpenMenu(null);
+                }}
+              >
+                <span>Save Project As...</span>
               </button>
               <button
                 className="cad-menu-action"
@@ -2625,6 +2714,18 @@ export function App() {
             }}
           >
             Settings
+          </button>
+        </div>
+
+        <div className="cad-menu-item">
+          <button
+            className="cad-menu-trigger"
+            onClick={() => {
+              setOpenMenu(null);
+              setAboutOpen(true);
+            }}
+          >
+            About
           </button>
         </div>
 
@@ -6153,6 +6254,7 @@ export function App() {
 
       {settingsModal}
       {updateModal}
+      {aboutModal}
 
       {/* Gerber Export Modal */}
       {gerberBundle && (

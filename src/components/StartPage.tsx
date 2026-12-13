@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   FolderOpen,
+  Info,
   Moon,
   PlusCircle,
   Settings,
@@ -18,7 +19,6 @@ import { COMPONENT_LIBRARY } from '../library/components';
 import { ComponentPreview } from './ComponentPreview';
 import type { CircuitProject, ComponentKind } from '../types/eda';
 import {
-  createProjectFolder,
   getDefaultProjectsDir,
   getRecentProjects,
   openProjectFolder,
@@ -95,6 +95,7 @@ interface StartPageProps {
   theme?: 'light' | 'dark';
   onToggleTheme?: () => void;
   onOpenSettings?: () => void;
+  onOpenAbout?: () => void;
 }
 
 export const StartPage: React.FC<StartPageProps> = ({
@@ -102,13 +103,13 @@ export const StartPage: React.FC<StartPageProps> = ({
   theme = 'light',
   onToggleTheme,
   onOpenSettings,
+  onOpenAbout,
 }) => {
   const [selectedBoard, setSelectedBoard] = useState<BoardTemplateKey>('arduino_uno');
   const [projectName, setProjectName] = useState('Arduino_Uno_v1');
   const [baseDir, setBaseDir] = useState('D:\\circuitCAD\\Projects');
   const [recent, setRecent] = useState<RecentProjectEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
   const [homeTab, setHomeTab] = useState<'home' | 'boards' | 'templates' | 'shortcuts'>('home');
   const [boardFilter, setBoardFilter] = useState<string>('');
 
@@ -122,24 +123,16 @@ export const StartPage: React.FC<StartPageProps> = ({
     if (dir) setBaseDir(dir);
   };
 
-  const handleCreate = async () => {
+  const handleCreate = () => {
     const trimmed = projectName.trim();
     if (!trimmed) {
       setError('Enter a project name.');
       return;
     }
     setError(null);
-    setBusy(true);
-    try {
-      const proj = createStarterForBoard(selectedBoard, trimmed);
-      const boardOpt = BOARD_OPTIONS.find((b) => b.key === selectedBoard)!;
-      const { folderPath } = await createProjectFolder(baseDir, trimmed, proj, boardOpt.name);
-      onOpenProject(proj, folderPath, boardOpt.name);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create project folder.');
-    } finally {
-      setBusy(false);
-    }
+    const proj = createStarterForBoard(selectedBoard, trimmed);
+    const boardOpt = BOARD_OPTIONS.find((b) => b.key === selectedBoard)!;
+    onOpenProject(proj, '', boardOpt.name);
   };
 
   const handleOpenFolderDialog = async () => {
@@ -210,9 +203,8 @@ export const StartPage: React.FC<StartPageProps> = ({
           className="adobe-pill-primary"
           style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7 }}
           onClick={handleCreate}
-          disabled={busy}
         >
-          <PlusCircle size={14} /> {busy ? 'Creating...' : 'Create Project'}
+          <PlusCircle size={14} /> Create Project
         </button>
 
         <button
@@ -311,6 +303,17 @@ export const StartPage: React.FC<StartPageProps> = ({
         </div>
 
         <div style={{ flex: 1 }} />
+
+        {onOpenAbout && (
+          <button
+            className="cad-tbtn"
+            style={{ width: '100%', justifyContent: 'center', height: 32 }}
+            onClick={onOpenAbout}
+            title="About CirCAD & Developer"
+          >
+            <Info size={14} /> About
+          </button>
+        )}
 
         {onOpenSettings && (
           <button
