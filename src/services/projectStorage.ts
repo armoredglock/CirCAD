@@ -32,6 +32,10 @@ interface DesktopBridge {
     folderPath: string;
     bundle: GerberBundle;
   }) => Promise<{ gerberDir: string }>;
+  exportProjectPdf?: (args: {
+    html: string;
+    defaultFileName: string;
+  }) => Promise<{ saved: boolean; filePath?: string }>;
   getRecentProjects: () => Promise<RecentProjectEntry[]>;
   removeRecentProject: (folderPath: string) => Promise<RecentProjectEntry[]>;
   showItemInFolder: (targetPath: string) => Promise<void>;

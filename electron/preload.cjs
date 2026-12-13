@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('circuitCAD', {
   openProjectFolder: (folderPath) => ipcRenderer.invoke('cad:openProjectFolder', folderPath),
   saveProjectToFolder: (args) => ipcRenderer.invoke('cad:saveProjectToFolder', args),
   exportGerbersToFolder: (args) => ipcRenderer.invoke('cad:exportGerbersToFolder', args),
+  exportProjectPdf: (args) => ipcRenderer.invoke('cad:exportProjectPdf', args),
   getRecentProjects: () => ipcRenderer.invoke('cad:getRecentProjects'),
   removeRecentProject: (folderPath) => ipcRenderer.invoke('cad:removeRecentProject', folderPath),
   showItemInFolder: (targetPath) => ipcRenderer.invoke('cad:showItemInFolder', targetPath),

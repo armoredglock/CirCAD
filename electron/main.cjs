@@ -251,6 +251,41 @@ app.whenReady().then(() => {
     return { gerberDir };
   });
 
+  ipcMain.handle('cad:exportProjectPdf', async (event, { html, defaultFileName }) => {
+    const parentWin = BrowserWindow.fromWebContents(event.sender) || undefined;
+    const { canceled, filePath } = await dialog.showSaveDialog(parentWin, {
+      title: 'Export Project as PDF',
+      defaultPath: defaultFileName || 'CirCAD_Project.pdf',
+      filters: [{ name: 'PDF Document', extensions: ['pdf'] }],
+    });
+    if (canceled || !filePath) {
+      return { saved: false };
+    }
+    const tmpHtml = path.join(app.getPath('temp'), `circad-export-${Date.now()}.html`);
+    fs.writeFileSync(tmpHtml, html, 'utf8');
+    const pdfWin = new BrowserWindow({
+      show: false,
+      webPreferences: { offscreen: true },
+    });
+    try {
+      await pdfWin.loadFile(tmpHtml);
+      const pdfBuffer = await pdfWin.webContents.printToPDF({
+        printBackground: true,
+        pageSize: 'A4',
+        margins: { top: 0.4, bottom: 0.4, left: 0.4, right: 0.4 },
+      });
+      fs.writeFileSync(filePath, pdfBuffer);
+      return { saved: true, filePath };
+    } finally {
+      if (!pdfWin.isDestroyed()) pdfWin.destroy();
+      try {
+        fs.unlinkSync(tmpHtml);
+      } catch {
+        // ignore cleanup errors
+      }
+    }
+  });
+
   ipcMain.handle('cad:getRecentProjects', () => {
     return readRecentProjects().filter((r) => fs.existsSync(r.folderPath));
   });

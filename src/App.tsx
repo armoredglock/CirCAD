@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  AlertTriangle,
   ArrowDownToLine,
   BarChart3,
   Calculator,
@@ -364,6 +365,7 @@ export function App() {
     }
   });
   const [calcOpen, setCalcOpen] = useState(false);
+  const [exportModalOpen, setExportModalOpen] = useState(false);
   const [bomOpen, setBomOpen] = useState(false);
   const [calcVs, setCalcVs] = useState(5);
   const [calcVf, setCalcVf] = useState(2);
@@ -1473,6 +1475,79 @@ export function App() {
     setActiveGerberFile('F.Cu.gbr');
   };
 
+  const handleExportProjectPdf = async () => {
+    if (!project) return;
+    const esc = (s: string) =>
+      s
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+    const canvas = document.querySelector('.cad-canvas-area canvas') as HTMLCanvasElement | null;
+    const canvasDataUrl = canvas ? canvas.toDataURL('image/png') : '';
+    const fwFiles = getProjectFirmwareFiles(project);
+
+    const codeSections = fwFiles
+      .map(
+        (fw) => `
+      <div class="code-card">
+        <div class="code-head">
+          <span>${esc(fw.name)}</span>
+          <span class="badge">${esc(fw.language.toUpperCase())}</span>
+        </div>
+        <pre><code>${esc(fw.code || '// Empty file')}</code></pre>
+      </div>`
+      )
+      .join('\n');
+
+    const html = `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>${esc(project.name)} - CirCAD Export</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #1e293b; margin: 0; padding: 24px; background: #ffffff; }
+  .header { border-bottom: 2px solid #0078d4; padding-bottom: 12px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: flex-end; }
+  .title { font-size: 24px; font-weight: 700; color: #0f172a; margin: 0; }
+  .meta { font-size: 12px; color: #64748b; text-align: right; }
+  .section-title { font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #0078d4; margin: 18px 0 10px; }
+  .design-box { border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px; background: #0f172a; text-align: center; }
+  .design-box img { max-width: 100%; max-height: 440px; object-fit: contain; border-radius: 4px; }
+  .code-card { border: 1px solid #cbd5e1; border-radius: 6px; margin-bottom: 14px; overflow: hidden; page-break-inside: avoid; }
+  .code-head { background: #f1f5f9; padding: 7px 12px; font-weight: 600; font-size: 12px; border-bottom: 1px solid #cbd5e1; display: flex; justify-content: space-between; align-items: center; }
+  .badge { background: #dbeafe; color: #1d4ed8; padding: 2px 7px; border-radius: 4px; font-size: 10px; font-weight: 700; }
+  pre { margin: 0; padding: 12px; background: #ffffff; font-family: Consolas, "Courier New", monospace; font-size: 11px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; color: #0f172a; }
+</style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <h1 class="title">${esc(project.name)}</h1>
+      <div style="font-size:12px;color:#475569;margin-top:4px;">${esc(boardLabel)} · ${project.components.length} Components · ${project.wires.length} Wires</div>
+    </div>
+    <div class="meta">Exported from CirCAD<br/>${esc(new Date().toLocaleString())}</div>
+  </div>
+  <div class="section-title">Circuit Design (${esc((project.sheets?.find((s) => s.id === project.activeSheetId)?.name ?? project.sheets?.[0]?.name) || 'main.sch')})</div>
+  <div class="design-box">
+    ${canvasDataUrl ? `<img src="${canvasDataUrl}" alt="Circuit Design" />` : `<div style="color:#94a3b8;padding:40px;font-size:13px;">Switch to Schematic or PCB view before exporting to embed the circuit canvas snapshot.</div>`}
+  </div>
+  <div class="section-title">Firmware Code (${fwFiles.length} ${fwFiles.length === 1 ? 'File' : 'Files'})</div>
+  ${codeSections}
+</body>
+</html>`;
+
+    const res = await window.circuitCAD?.exportProjectPdf?.({
+      html,
+      defaultFileName: `${project.name.replace(/\s+/g, '_')}.pdf`,
+    });
+    if (res?.saved && res.filePath) {
+      setStatusNotice(`Exported PDF to ${res.filePath}`);
+      window.setTimeout(() => setStatusNotice(null), 3500);
+    }
+  };
+
   const handleExportBom = () => {
     if (!project) return;
     const rows = ['RefDes,Part,Category,Footprint'];
@@ -2468,8 +2543,8 @@ export function App() {
           <Redo2 size={13} />
         </button>
         <div className="cad-sep" />
-        <button className="cad-tbtn" onClick={handleExportGerbers}>
-          <Download size={13} /> Export Gerber
+        <button className="cad-tbtn" onClick={() => setExportModalOpen(true)} title="Export Project (PDF or Gerber)">
+          <Download size={13} /> Export
         </button>
         <div className="cad-sep" />
         <div className="relative">
@@ -6014,50 +6089,183 @@ export function App() {
             style={{ width: 440, maxWidth: '92vw' }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="cad-modal-header" style={{ padding: '10px 14px' }}>
-              <span>
-                {sim.running && dirty
-                  ? 'Simulation Running & Unsaved Changes'
-                  : sim.running
-                  ? 'Simulation Is Currently Running'
-                  : dirty
-                  ? 'Unsaved Design Changes'
-                  : 'Save Project Before Leaving?'}
+            <div className="cad-modal-header" style={{ padding: '12px 16px' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                <span
+                  style={{
+                    width: 24,
+                    height: 24,
+                    borderRadius: 6,
+                    background: 'rgba(245, 158, 11, 0.16)',
+                    color: '#f59e0b',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <AlertTriangle size={14} />
+                </span>
+                <span>
+                  {sim.running && dirty
+                    ? 'Simulation Running & Unsaved Changes'
+                    : sim.running
+                    ? 'Simulation Is Currently Running'
+                    : dirty
+                    ? 'Unsaved Design Changes'
+                    : 'Save Project Before Leaving?'}
+                </span>
               </span>
+              <button
+                className="cad-tbtn"
+                style={{ height: 24, padding: '0 6px' }}
+                onClick={() => setLeaveConfirmAction(null)}
+                title="Cancel"
+              >
+                <X size={13} />
+              </button>
             </div>
-            <div className="cad-modal-body" style={{ gap: 14 }}>
-              <p style={{ margin: 0, fontSize: 'calc(12.5px * var(--ui-font-scale, 1))', lineHeight: 1.5, color: 'var(--text-main)' }}>
-                {sim.running
-                  ? 'A live circuit simulation is currently running'
-                  : dirty
-                  ? 'You have unsaved changes in your circuit design'
-                  : 'You currently have a project open'}
-                {sim.running && dirty ? ' and you have unsaved changes in your design.' : '.'}{' '}
-                Would you like to save{' '}
-                <strong>{project?.name ?? 'this project'}</strong> before{' '}
+            <div className="cad-modal-body" style={{ padding: '16px', gap: 14 }}>
+              <div
+                style={{
+                  padding: '10px 12px',
+                  borderRadius: 6,
+                  background: 'var(--bg-dock)',
+                  border: '1px solid var(--border-subtle)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: 'calc(12.5px * var(--ui-font-scale, 1))', fontWeight: 600, color: 'var(--text-bright)' }}>
+                    {project?.name ?? 'Untitled Project'}
+                  </div>
+                  <div style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginTop: 2 }}>
+                    {dirty ? 'Modified since last save' : 'All changes saved'}
+                    {sim.running ? ' · Active simulation will stop' : ''}
+                  </div>
+                </div>
+                {dirty && (
+                  <span
+                    style={{
+                      fontSize: 'calc(10px * var(--ui-font-scale, 1))',
+                      fontWeight: 700,
+                      padding: '2px 7px',
+                      borderRadius: 4,
+                      background: 'rgba(245, 158, 11, 0.15)',
+                      color: '#f59e0b',
+                    }}
+                  >
+                    UNSAVED
+                  </span>
+                )}
+              </div>
+
+              <p style={{ margin: 0, fontSize: 'calc(12.5px * var(--ui-font-scale, 1))', lineHeight: 1.5, color: 'var(--text)' }}>
+                Would you like to save your changes before{' '}
                 {leaveConfirmAction === 'app-close' ? 'closing CirCAD' : 'returning to Home'}?
               </p>
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 2 }}>
                 <button
                   className="cad-btn-secondary"
                   onClick={() => setLeaveConfirmAction(null)}
                 >
                   Cancel
                 </button>
-                <button
-                  className="cad-btn-secondary"
-                  style={{ color: '#b91c1c', borderColor: '#fecaca' }}
-                  onClick={() => handleConfirmLeave(false)}
-                >
-                  {leaveConfirmAction === 'app-close' ? 'Exit Without Saving' : 'Leave Without Saving'}
-                </button>
-                <button
-                  className="cad-btn-primary"
-                  onClick={() => handleConfirmLeave(true)}
-                >
-                  {leaveConfirmAction === 'app-close' ? 'Save & Exit' : 'Save & Leave'}
-                </button>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button
+                    className="cad-btn-secondary"
+                    style={{
+                      color: '#ef4444',
+                      borderColor: 'rgba(239, 68, 68, 0.45)',
+                      background: 'rgba(239, 68, 68, 0.1)',
+                    }}
+                    onClick={() => handleConfirmLeave(false)}
+                  >
+                    {leaveConfirmAction === 'app-close' ? 'Discard & Exit' : 'Discard & Leave'}
+                  </button>
+                  <button
+                    className="cad-btn-primary"
+                    onClick={() => handleConfirmLeave(true)}
+                  >
+                    {leaveConfirmAction === 'app-close' ? 'Save & Exit' : 'Save & Leave'}
+                  </button>
+                </div>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {exportModalOpen && (
+        <div className="cad-modal-backdrop" onClick={() => setExportModalOpen(false)}>
+          <div
+            className="cad-modal"
+            style={{ width: 440, maxWidth: '94vw' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="cad-modal-header" style={{ padding: '12px 16px' }}>
+              <span>Export Project</span>
+              <button
+                className="cad-tbtn"
+                style={{ height: 24, padding: '0 6px' }}
+                onClick={() => setExportModalOpen(false)}
+              >
+                <X size={13} />
+              </button>
+            </div>
+            <div className="cad-modal-body" style={{ padding: 16, gap: 10 }}>
+              <div style={{ fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginBottom: 2 }}>
+                Choose an export format for <strong>{project.name}</strong>:
+              </div>
+              <button
+                className="cad-btn-secondary"
+                style={{
+                  textAlign: 'left',
+                  padding: '12px 14px',
+                  height: 'auto',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'flex-start',
+                  gap: 4,
+                }}
+                onClick={async () => {
+                  setExportModalOpen(false);
+                  await handleExportProjectPdf();
+                }}
+              >
+                <span style={{ fontWeight: 700, fontSize: 'calc(13px * var(--ui-font-scale, 1))', color: 'var(--text-bright)' }}>
+                  Export Project as PDF
+                </span>
+                <span style={{ fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', lineHeight: 1.4 }}>
+                  Includes project title at the top, circuit design diagram, and all firmware code files below.
+                </span>
+              </button>
+              <button
+                className="cad-btn-secondary"
+                style={{
+                  textAlign: 'left',
+                  padding: '12px 14px',
+                  height: 'auto',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'flex-start',
+                  gap: 4,
+                }}
+                onClick={async () => {
+                  setExportModalOpen(false);
+                  await handleExportGerbers();
+                }}
+              >
+                <span style={{ fontWeight: 700, fontSize: 'calc(13px * var(--ui-font-scale, 1))', color: 'var(--text-bright)' }}>
+                  Export Gerber &amp; Drill Files (RS-274X)
+                </span>
+                <span style={{ fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', lineHeight: 1.4 }}>
+                  Generates F.Cu, B.Cu, Mask, Silkscreen, Edge.Cuts, and Excellon drill files for PCB manufacturing.
+                </span>
+              </button>
             </div>
           </div>
         </div>
