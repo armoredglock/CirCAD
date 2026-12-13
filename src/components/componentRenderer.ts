@@ -114,7 +114,8 @@ export function drawRealisticComponent(
   if (comp.kind === 'led') {
     const colorName = String(comp.props.color ?? 'red');
     const ledHex = LED_COLORS[colorName] ?? '#ef4444';
-    const brightness = comp.id ? sim.ledBrightness[comp.id] ?? 0 : 0;
+    const blownMsg = comp.id ? sim.blownComponents?.[comp.id] : undefined;
+    const brightness = comp.id && !blownMsg ? sim.ledBrightness[comp.id] ?? 0 : 0;
     const pa = rotateLocalPoint(0, 1, 4, 2, comp.rotation);
     const pk = rotateLocalPoint(4, 1, 4, 2, comp.rotation);
 
@@ -126,40 +127,105 @@ export function drawRealisticComponent(
     ctx.lineTo(px + pk.x * gridPx, py + pk.y * gridPx);
     ctx.stroke();
 
-    // Outer glow when lit
-    if (brightness > 0.05) {
-      const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, 32);
-      grad.addColorStop(0, ledHex);
-      grad.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = grad;
+    if (blownMsg) {
+      const pulse = 0.88 + 0.14 * Math.sin((sim.simTimeMs || 0) * 0.025);
+      // Blast heat glow
+      const blastGrad = ctx.createRadialGradient(cx, cy, 3, cx, cy, 34 * pulse);
+      blastGrad.addColorStop(0, 'rgba(255, 196, 61, 0.85)');
+      blastGrad.addColorStop(0.5, 'rgba(255, 90, 31, 0.45)');
+      blastGrad.addColorStop(1, 'rgba(255, 90, 31, 0)');
+      ctx.fillStyle = blastGrad;
       ctx.beginPath();
-      ctx.arc(cx, cy, 32, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 34 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Charred bulb dome
+      ctx.fillStyle = '#1f1a18';
+      ctx.strokeStyle = '#ea580c';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Cracked glass lines
+      ctx.strokeStyle = '#9a3412';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(cx - 7, cy - 6);
+      ctx.lineTo(cx - 1, cy + 1);
+      ctx.lineTo(cx + 6, cy - 5);
+      ctx.moveTo(cx - 1, cy + 1);
+      ctx.lineTo(cx + 3, cy + 9);
+      ctx.stroke();
+
+      // Animated Tinkercad-style starburst explosion
+      const spikes = 10;
+      ctx.fillStyle = 'rgba(255, 90, 31, 0.92)';
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      for (let i = 0; i < spikes * 2; i++) {
+        const rad = (i % 2 === 0 ? 17 : 7.5) * pulse;
+        const ang = (i * Math.PI) / spikes + ((sim.simTimeMs || 0) * 0.002);
+        const sx = cx + Math.cos(ang) * rad;
+        const sy = cy - 2 + Math.sin(ang) * rad;
+        if (i === 0) ctx.moveTo(sx, sy);
+        else ctx.lineTo(sx, sy);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Bright core flash
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(cx, cy - 2, 4.5 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Rising smoke puffs
+      const drift = ((sim.simTimeMs || 0) % 800) / 800;
+      ctx.fillStyle = `rgba(148, 163, 184, ${0.55 - drift * 0.25})`;
+      ctx.beginPath();
+      ctx.arc(cx - 6, cy - 18 - drift * 5, 4.5, 0, Math.PI * 2);
+      ctx.arc(cx + 5, cy - 22 - drift * 6, 6, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      // Outer glow when lit
+      if (brightness > 0.05) {
+        const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, 32);
+        grad.addColorStop(0, ledHex);
+        grad.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 32, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Epoxy rim & dome
+      ctx.fillStyle = brightness > 0.05 ? ledHex : '#e2e8f0';
+      ctx.strokeStyle = ledHex;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Specular highlight
+      ctx.fillStyle = 'rgba(255,255,255,0.65)';
+      ctx.beginPath();
+      ctx.arc(cx - 4, cy - 4, 3.5, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Epoxy rim & dome
-    ctx.fillStyle = brightness > 0.05 ? ledHex : '#e2e8f0';
-    ctx.strokeStyle = ledHex;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 13, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    // Specular highlight
-    ctx.fillStyle = 'rgba(255,255,255,0.65)';
-    ctx.beginPath();
-    ctx.arc(cx - 4, cy - 4, 3.5, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = labelCol;
+    ctx.fillStyle = blownMsg ? '#ff5a1f' : labelCol;
     ctx.font = '600 11px "JetBrains Mono", Consolas, monospace';
     if (comp.rotation === 90 || comp.rotation === 270) {
       ctx.textAlign = 'left';
-      ctx.fillText(comp.refDes, cx + 15, cy + 4);
+      ctx.fillText(blownMsg ? `${comp.refDes} BOOM!` : comp.refDes, cx + 15, cy + 4);
     } else {
       ctx.textAlign = 'center';
-      ctx.fillText(comp.refDes, cx, cy + 23);
+      ctx.fillText(blownMsg ? `${comp.refDes} BOOM!` : comp.refDes, cx, cy + 23);
     }
     return true;
   }

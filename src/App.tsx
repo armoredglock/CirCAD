@@ -4972,7 +4972,7 @@ export function App() {
                     const buzzer = sim.buzzerActive[c.id];
                     const motor = sim.motorSpeed[c.id];
                     const statusText = blown
-                      ? `BOOM: ${blown}`
+                      ? blown
                       : led !== undefined
                         ? `Brightness ${(led * 100).toFixed(0)}%`
                         : buzzer !== undefined
@@ -4987,19 +4987,48 @@ export function App() {
                         key={c.id}
                         style={{
                           display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          padding: '4px 7px',
-                          borderRadius: 4,
+                          flexDirection: 'column',
+                          gap: 4,
+                          padding: '6px 9px',
+                          borderRadius: 5,
                           background: 'var(--bg-header)',
-                          border: '1px solid var(--border-subtle)',
-                          fontSize: 'calc(11px * var(--ui-font-scale, 1))',
+                          border: blown ? '1px solid rgba(239, 68, 68, 0.55)' : '1px solid var(--border-subtle)',
+                          fontSize: 'calc(11.5px * var(--ui-font-scale, 1))',
                         }}
                       >
-                        <span style={{ fontWeight: 600, color: 'var(--text-bright)' }}>{c.refDes}</span>
-                        <span style={{ color: 'var(--text-dim)', fontFamily: 'var(--mono)', fontSize: 'calc(10.5px * var(--ui-font-scale, 1))' }}>
-                          {statusText}
-                        </span>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                          <span style={{ fontWeight: 600, color: 'var(--text-bright)' }}>{c.refDes}</span>
+                          {blown ? (
+                            <span
+                              style={{
+                                fontSize: 'calc(10px * var(--ui-font-scale, 1))',
+                                fontWeight: 700,
+                                padding: '1px 6px',
+                                borderRadius: 4,
+                                background: 'rgba(239, 68, 68, 0.16)',
+                                color: '#ef4444',
+                                letterSpacing: '0.03em',
+                              }}
+                            >
+                              BLOWN
+                            </span>
+                          ) : (
+                            <span style={{ color: 'var(--text-dim)', fontSize: 'calc(11px * var(--ui-font-scale, 1))' }}>
+                              {statusText}
+                            </span>
+                          )}
+                        </div>
+                        {blown && (
+                          <div
+                            style={{
+                              fontSize: 'calc(10.5px * var(--ui-font-scale, 1))',
+                              color: 'var(--text-dim)',
+                              lineHeight: 1.35,
+                            }}
+                          >
+                            {blown}
+                          </div>
+                        )}
                       </div>
                     );
                   })}
