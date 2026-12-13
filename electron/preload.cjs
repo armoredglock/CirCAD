@@ -13,6 +13,12 @@ contextBridge.exposeInMainWorld('circuitCAD', {
   removeRecentProject: (folderPath) => ipcRenderer.invoke('cad:removeRecentProject', folderPath),
   showItemInFolder: (targetPath) => ipcRenderer.invoke('cad:showItemInFolder', targetPath),
   checkForUpdates: (repoSlug) => ipcRenderer.invoke('cad:checkForUpdates', repoSlug),
+  downloadAndInstallUpdate: (downloadUrl) => ipcRenderer.invoke('cad:downloadAndInstallUpdate', downloadUrl),
+  onUpdateProgress: (cb) => {
+    const handler = (_e, data) => cb(data);
+    ipcRenderer.on('cad:update-progress', handler);
+    return () => ipcRenderer.removeListener('cad:update-progress', handler);
+  },
   openExternal: (url) => ipcRenderer.invoke('cad:openExternal', url),
   onRequestClose: (cb) => {
     const handler = () => cb();

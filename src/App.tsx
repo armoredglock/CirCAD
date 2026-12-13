@@ -552,6 +552,16 @@ export function App() {
     notes: string;
   } | null>(null);
   const [updateStatus, setUpdateStatus] = useState<string | null>(null);
+  const [availableUpdate, setAvailableUpdate] = useState<{
+    currentVersion: string;
+    latestVersion: string;
+    releaseName: string;
+    releaseUrl: string;
+    downloadUrl: string;
+    notes: string;
+  } | null>(null);
+  const [updateProgress, setUpdateProgress] = useState<{ percent: number; status: string } | null>(null);
+  const startupUpdateCheckedRef = useRef(false);
 
   const checkForAppUpdates = useCallback(
     async (manual = false) => {
@@ -567,15 +577,17 @@ export function App() {
         return;
       }
       if (res.hasUpdate && res.latestVersion) {
-        setUpdateStatus(`Update v${res.latestVersion} available!`);
-        setUpdatePrompt({
+        const info = {
           currentVersion: res.currentVersion,
           latestVersion: res.latestVersion,
           releaseName: res.releaseName || `v${res.latestVersion}`,
           releaseUrl: res.releaseUrl || `https://github.com/${repo}/releases`,
           downloadUrl: res.downloadUrl || res.releaseUrl || `https://github.com/${repo}/releases`,
           notes: res.notes || '',
-        });
+        };
+        setUpdateStatus(`Update v${res.latestVersion} available!`);
+        setAvailableUpdate(info);
+        setUpdatePrompt(info);
       } else if (manual) {
         setUpdateStatus(
           res.error ? `Check failed: ${res.error}` : `Up to date (v${res.currentVersion})`
@@ -585,11 +597,31 @@ export function App() {
     [githubRepo]
   );
 
+  const handleInstallUpdate = useCallback(async (downloadUrl: string) => {
+    setUpdateProgress({ percent: 1, status: 'Starting update...' });
+    const unsub = window.circuitCAD?.onUpdateProgress?.((data) => {
+      setUpdateProgress(data);
+    });
+    try {
+      const res = await window.circuitCAD?.downloadAndInstallUpdate?.(downloadUrl);
+      if (res && !res.ok && res.error) {
+        setUpdateProgress(null);
+        setUpdateStatus(`Update failed: ${res.error}`);
+      } else if (res?.openedBrowser) {
+        setUpdateProgress(null);
+        setUpdatePrompt(null);
+      }
+    } finally {
+      unsub?.();
+    }
+  }, []);
+
   useEffect(() => {
-    if (!githubRepo.trim()) return;
+    if (startupUpdateCheckedRef.current || !githubRepo.trim()) return;
+    startupUpdateCheckedRef.current = true;
     const timer = window.setTimeout(() => {
       void checkForAppUpdates(false);
-    }, 2500);
+    }, 2000);
     return () => window.clearTimeout(timer);
   }, [githubRepo, checkForAppUpdates]);
 
@@ -1945,18 +1977,38 @@ export function App() {
               {updatePrompt.notes}
             </div>
           )}
+          {updateProgress && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>
+                <span>{updateProgress.status}</span>
+                <span>{updateProgress.percent}%</span>
+              </div>
+              <div style={{ height: 6, borderRadius: 3, background: 'var(--bg-dock)', overflow: 'hidden' }}>
+                <div
+                  style={{
+                    height: '100%',
+                    width: `${updateProgress.percent}%`,
+                    background: 'var(--accent)',
+                    transition: 'width 0.15s ease',
+                  }}
+                />
+              </div>
+            </div>
+          )}
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
-            <button className="cad-btn-secondary" onClick={() => setUpdatePrompt(null)}>
+            <button
+              className="cad-btn-secondary"
+              disabled={Boolean(updateProgress)}
+              onClick={() => setUpdatePrompt(null)}
+            >
               Later
             </button>
             <button
               className="cad-btn-primary"
-              onClick={() => {
-                void window.circuitCAD?.openExternal?.(updatePrompt.downloadUrl);
-                setUpdatePrompt(null);
-              }}
+              disabled={Boolean(updateProgress)}
+              onClick={() => void handleInstallUpdate(updatePrompt.downloadUrl)}
             >
-              Download Now
+              {updateProgress ? `Updating (${updateProgress.percent}%)...` : 'Restart to Update →'}
             </button>
           </div>
         </div>
@@ -2576,9 +2628,34 @@ export function App() {
           </button>
         </div>
 
-        <div style={{ marginLeft: 'auto', color: 'var(--text-dim)', fontSize: 'calc(11px * var(--ui-font-scale, 1))', paddingRight: 8 }}>
-          {project.name}
-          {dirty ? ' *' : ''} · {boardLabel}
+        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10, paddingRight: 8 }}>
+          {availableUpdate && (
+            <button
+              onClick={() => void handleInstallUpdate(availableUpdate.downloadUrl)}
+              disabled={Boolean(updateProgress)}
+              title={`Update to CirCAD v${availableUpdate.latestVersion}`}
+              style={{
+                background: '#3b82f6',
+                color: '#ffffff',
+                border: 'none',
+                borderRadius: 999,
+                padding: '3px 12px',
+                fontSize: 'calc(11.5px * var(--ui-font-scale, 1))',
+                fontWeight: 600,
+                cursor: updateProgress ? 'wait' : 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                lineHeight: 1.3,
+              }}
+            >
+              {updateProgress ? `Updating ${updateProgress.percent}%...` : 'Restart to Update →'}
+            </button>
+          )}
+          <span style={{ color: 'var(--text-dim)', fontSize: 'calc(11px * var(--ui-font-scale, 1))' }}>
+            {project.name}
+            {dirty ? ' *' : ''} · {boardLabel}
+          </span>
         </div>
       </nav>
 

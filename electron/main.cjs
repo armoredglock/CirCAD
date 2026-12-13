@@ -409,6 +409,105 @@ app.whenReady().then(() => {
     }
   });
 
+  ipcMain.handle('cad:downloadAndInstallUpdate', async (event, downloadUrl) => {
+    const urlStr = String(downloadUrl || '').trim();
+    if (!/^https?:\/\//i.test(urlStr)) {
+      return { ok: false, error: 'Invalid download URL' };
+    }
+    const isDirectInstaller = /\.(exe|dmg|AppImage|deb|zip)(\?|$)/i.test(urlStr);
+    if (!isDirectInstaller) {
+      await shell.openExternal(urlStr);
+      return { ok: false, openedBrowser: true };
+    }
+
+    const https = require('https');
+    const http = require('http');
+    const { spawn } = require('child_process');
+    const sendProgress = (percent, status) => {
+      try {
+        event.sender.send('cad:update-progress', { percent, status });
+      } catch {
+        // ignore
+      }
+    };
+
+    const extMatch = urlStr.match(/\.(exe|dmg|AppImage|deb|zip)(?=\?|$)/i);
+    const ext = extMatch ? `.${extMatch[1]}` : '.bin';
+    const destPath = path.join(app.getPath('temp'), `CirCAD-update-${Date.now()}${ext}`);
+
+    const downloadWithRedirects = (targetUrl, depth = 0) =>
+      new Promise((resolve, reject) => {
+        if (depth > 6) return reject(new Error('Too many redirects'));
+        const client = targetUrl.startsWith('https:') ? https : http;
+        const req = client.get(
+          targetUrl,
+          { headers: { 'User-Agent': 'CirCAD-Updater' }, timeout: 30000 },
+          (res) => {
+            if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+              res.resume();
+              return resolve(downloadWithRedirects(res.headers.location, depth + 1));
+            }
+            if (!res.statusCode || res.statusCode < 200 || res.statusCode >= 300) {
+              return reject(new Error(`Download failed (${res.statusCode})`));
+            }
+            const total = Number(res.headers['content-length'] || 0);
+            let received = 0;
+            const out = fs.createWriteStream(destPath);
+            res.on('data', (chunk) => {
+              received += chunk.length;
+              if (total > 0) {
+                sendProgress(Math.min(99, Math.round((received / total) * 100)), 'Downloading update...');
+              }
+            });
+            res.pipe(out);
+            out.on('finish', () => out.close(() => resolve(destPath)));
+            out.on('error', reject);
+          }
+        );
+        req.on('error', reject);
+        req.on('timeout', () => {
+          req.destroy();
+          reject(new Error('Download timed out'));
+        });
+      });
+
+    try {
+      sendProgress(1, 'Connecting to GitHub...');
+      await downloadWithRedirects(urlStr);
+      sendProgress(100, 'Installing update & restarting...');
+
+      if (process.platform === 'win32' && ext.toLowerCase() === '.exe') {
+        const installedExe = path.join(process.env.LOCALAPPDATA || '', 'Programs', 'CirCAD', 'CirCAD.exe');
+        const relaunchExe = fs.existsSync(installedExe) ? installedExe : process.execPath;
+        const psScript = [
+          `Start-Sleep -Seconds 1`,
+          `Start-Process -FilePath '${destPath.replace(/'/g, "''")}' -ArgumentList '/S' -Wait`,
+          `if (Test-Path '${relaunchExe.replace(/'/g, "''")}') { Start-Process -FilePath '${relaunchExe.replace(/'/g, "''")}' }`,
+        ].join('; ');
+        const child = spawn('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', psScript], {
+          detached: true,
+          stdio: 'ignore',
+        });
+        child.unref();
+        setTimeout(() => app.exit(0), 250);
+        return { ok: true };
+      }
+
+      if (process.platform === 'darwin' && ext.toLowerCase() === '.dmg') {
+        const shScript = `sleep 1; MNT=$(hdiutil attach "${destPath}" -nobrowse -quiet | awk 'END{print $NF}'); cp -Rf "$MNT/CirCAD.app" /Applications/; hdiutil detach "$MNT" -quiet; open -a /Applications/CirCAD.app`;
+        const child = spawn('sh', ['-c', shScript], { detached: true, stdio: 'ignore' });
+        child.unref();
+        setTimeout(() => app.exit(0), 250);
+        return { ok: true };
+      }
+
+      await shell.openPath(destPath);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Update failed' };
+    }
+  });
+
   createWindow();
 
   app.on('activate', () => {

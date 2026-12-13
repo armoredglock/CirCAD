@@ -49,6 +49,12 @@ interface DesktopBridge {
     notes?: string;
     error?: string;
   }>;
+  downloadAndInstallUpdate?: (downloadUrl: string) => Promise<{
+    ok: boolean;
+    openedBrowser?: boolean;
+    error?: string;
+  }>;
+  onUpdateProgress?: (cb: (data: { percent: number; status: string }) => void) => () => void;
   openExternal?: (url: string) => Promise<void>;
   onRequestClose?: (cb: () => void) => () => void;
   confirmClose?: () => void;
