@@ -78,7 +78,7 @@ function makeLedCircuitForPin(
     { id: 'w4', points: [gndPos, g2Pin] },
   ];
 
-  const board = { widthMm: 95, heightMm: 80 };
+  const board = { widthMm: 180, heightMm: 120 };
   return {
     name: customName,
     code: getDefaultSketchForBoard(mcu.kind),
@@ -100,7 +100,7 @@ export function createStarterForBoard(boardKey: string, customName?: string): Ci
       code: getDefaultSketchForBoard('arduino_uno'),
       components: [],
       wires: [],
-      pcb: { board: { widthMm: 100, heightMm: 80 }, footprints: [], traces: [], vias: [] },
+      pcb: { board: { widthMm: 180, heightMm: 120 }, footprints: [], traces: [], vias: [] },
     };
   }
 
@@ -185,7 +185,7 @@ export function createArduinoStarterProject(customName?: string): CircuitProject
     { id: 'w7', points: [{ x: 22, y: 5 }, { x: 22, y: 7 }] },
   ];
 
-  const board = { widthMm: 100, heightMm: 85 };
+  const board = { widthMm: 180, heightMm: 120 };
   return {
     name: customName || 'Arduino Uno — Blink & Button',
     code: getDefaultSketchForBoard('arduino_uno'),

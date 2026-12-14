@@ -81,7 +81,7 @@ import {
   stepSketchRuntime,
   type SketchRuntime,
 } from './engine/sketchRunner';
-import { COMPONENT_LIBRARY } from './library/components';
+import { COMPONENT_LIBRARY, getRotatedSize } from './library/components';
 import {
   createProjectFolder,
   exportGerbersToFolder,
@@ -373,6 +373,14 @@ export function App() {
   });
   const [calcOpen, setCalcOpen] = useState(false);
   const [exportModalOpen, setExportModalOpen] = useState(false);
+  const [pdfTitle, setPdfTitle] = useState('');
+  const [pdfIncludeSch, setPdfIncludeSch] = useState(true);
+  const [pdfIncludePcb, setPdfIncludePcb] = useState(true);
+  const [pdfIncludeCode, setPdfIncludeCode] = useState(true);
+  const schCaptureRef = useRef<(() => string) | null>(null);
+  const pcbCaptureRef = useRef<(() => string) | null>(null);
+  const [schViewport, setSchViewport] = useState({ panX: 64, panY: 44, zoom: 1, canvasW: 900, canvasH: 600 });
+  const [pcbViewport, setPcbViewport] = useState({ panX: 80, panY: 50, zoom: 1.15, canvasW: 900, canvasH: 600 });
   const [aboutOpen, setAboutOpen] = useState(false);
   const [bomOpen, setBomOpen] = useState(false);
   const [calcVs, setCalcVs] = useState(5);
@@ -1608,7 +1616,12 @@ export function App() {
     setActiveGerberFile('F.Cu.gbr');
   };
 
-  const handleExportProjectPdf = async () => {
+  const handleExportProjectPdf = async (opts?: {
+    title?: string;
+    includeSch?: boolean;
+    includePcb?: boolean;
+    includeCode?: boolean;
+  }) => {
     if (!project) return;
     const esc = (s: string) =>
       s
@@ -1617,13 +1630,19 @@ export function App() {
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
 
-    const canvas = document.querySelector('.cad-canvas-area canvas') as HTMLCanvasElement | null;
-    const canvasDataUrl = canvas ? canvas.toDataURL('image/png') : '';
+    const titleText = (opts?.title ?? project.name).trim() || project.name;
+    const incSch = opts?.includeSch ?? true;
+    const incPcb = opts?.includePcb ?? false;
+    const incCode = opts?.includeCode ?? true;
+
+    const schDataUrl = incSch ? schCaptureRef.current?.() || '' : '';
+    const pcbDataUrl = incPcb ? pcbCaptureRef.current?.() || '' : '';
     const fwFiles = getProjectFirmwareFiles(project);
 
-    const codeSections = fwFiles
-      .map(
-        (fw) => `
+    const codeSections = incCode
+      ? fwFiles
+          .map(
+            (fw) => `
       <div class="code-card">
         <div class="code-head">
           <span>${esc(fw.name)}</span>
@@ -1631,14 +1650,15 @@ export function App() {
         </div>
         <pre><code>${esc(fw.code || '// Empty file')}</code></pre>
       </div>`
-      )
-      .join('\n');
+          )
+          .join('\n')
+      : '';
 
     const html = `<!doctype html>
 <html>
 <head>
 <meta charset="utf-8" />
-<title>${esc(project.name)} - CirCAD Export</title>
+<title>${esc(titleText)} - CirCAD Export</title>
 <style>
   * { box-sizing: border-box; }
   body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #1e293b; margin: 0; padding: 24px; background: #ffffff; }
@@ -1646,7 +1666,7 @@ export function App() {
   .title { font-size: 24px; font-weight: 700; color: #0f172a; margin: 0; }
   .meta { font-size: 12px; color: #64748b; text-align: right; }
   .section-title { font-size: 14px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #0078d4; margin: 18px 0 10px; }
-  .design-box { border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px; background: #0f172a; text-align: center; }
+  .design-box { border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px; background: #0f172a; text-align: center; margin-bottom: 14px; page-break-inside: avoid; }
   .design-box img { max-width: 100%; max-height: 440px; object-fit: contain; border-radius: 4px; }
   .code-card { border: 1px solid #cbd5e1; border-radius: 6px; margin-bottom: 14px; overflow: hidden; page-break-inside: avoid; }
   .code-head { background: #f1f5f9; padding: 7px 12px; font-weight: 600; font-size: 12px; border-bottom: 1px solid #cbd5e1; display: flex; justify-content: space-between; align-items: center; }
@@ -1657,23 +1677,39 @@ export function App() {
 <body>
   <div class="header">
     <div>
-      <h1 class="title">${esc(project.name)}</h1>
+      <h1 class="title">${esc(titleText)}</h1>
       <div style="font-size:12px;color:#475569;margin-top:4px;">${esc(boardLabel)} · ${project.components.length} Components · ${project.wires.length} Wires</div>
     </div>
     <div class="meta">Exported from CirCAD<br/>${esc(new Date().toLocaleString())}</div>
   </div>
-  <div class="section-title">Circuit Design (${esc((project.sheets?.find((s) => s.id === project.activeSheetId)?.name ?? project.sheets?.[0]?.name) || 'main.sch')})</div>
+  ${
+    incSch
+      ? `<div class="section-title">Schematic Diagram (${esc((project.sheets?.find((s) => s.id === project.activeSheetId)?.name ?? project.sheets?.[0]?.name) || 'main')}.sch)</div>
   <div class="design-box">
-    ${canvasDataUrl ? `<img src="${canvasDataUrl}" alt="Circuit Design" />` : `<div style="color:#94a3b8;padding:40px;font-size:13px;">Switch to Schematic or PCB view before exporting to embed the circuit canvas snapshot.</div>`}
-  </div>
-  <div class="section-title">Firmware Code (${fwFiles.length} ${fwFiles.length === 1 ? 'File' : 'Files'})</div>
-  ${codeSections}
+    ${schDataUrl ? `<img src="${schDataUrl}" alt="Schematic Diagram" />` : `<div style="color:#94a3b8;padding:30px;font-size:13px;">No schematic content to render.</div>`}
+  </div>`
+      : ''
+  }
+  ${
+    incPcb
+      ? `<div class="section-title">PCB Layout (${esc((project.sheets?.find((s) => s.id === project.activeSheetId)?.name ?? project.sheets?.[0]?.name) || 'main')}.pcb)</div>
+  <div class="design-box">
+    ${pcbDataUrl ? `<img src="${pcbDataUrl}" alt="PCB Layout" />` : `<div style="color:#94a3b8;padding:30px;font-size:13px;">No PCB layout content to render.</div>`}
+  </div>`
+      : ''
+  }
+  ${
+    incCode
+      ? `<div class="section-title">Firmware Code (${fwFiles.length} ${fwFiles.length === 1 ? 'File' : 'Files'})</div>
+  ${codeSections}`
+      : ''
+  }
 </body>
 </html>`;
 
     const res = await window.circuitCAD?.exportProjectPdf?.({
       html,
-      defaultFileName: `${project.name.replace(/\s+/g, '_')}.pdf`,
+      defaultFileName: `${titleText.replace(/\s+/g, '_')}.pdf`,
     });
     if (res?.saved && res.filePath) {
       setStatusNotice(`Exported PDF to ${res.filePath}`);
@@ -2101,7 +2137,7 @@ export function App() {
         <div className="cad-modal-body" style={{ padding: 16, gap: 12 }}>
           <div>
             <div style={{ fontSize: 'calc(15px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-bright)' }}>
-              CirCAD v1.0.0
+              CirCAD v1.0.1
             </div>
             <div style={{ fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginTop: 2 }}>
               Desktop Schematic Capture, PCB Layout &amp; Multi-MCU Circuit Simulator
@@ -2843,7 +2879,14 @@ export function App() {
           <Redo2 size={13} />
         </button>
         <div className="cad-sep" />
-        <button className="cad-tbtn" onClick={() => setExportModalOpen(true)} title="Export Project (PDF or Gerber)">
+        <button
+          className="cad-tbtn"
+          onClick={() => {
+            setPdfTitle(project.name);
+            setExportModalOpen(true);
+          }}
+          title="Export Project (PDF or Gerber)"
+        >
           <Download size={13} /> Export
         </button>
         <div className="cad-sep" />
@@ -3039,6 +3082,23 @@ export function App() {
               title="Auto-Route all unrouted ratsnest connections"
             >
               <Wand2 size={13} /> Auto-Route ({ratsnest.length})
+            </button>
+            <button
+              className="cad-tbtn"
+              onClick={() => {
+                updateProject((p) => ({
+                  ...p,
+                  pcb: {
+                    ...p.pcb,
+                    footprints: syncFootprintsFromSchematic(p.components, [], p.pcb.board),
+                  },
+                }));
+                setStatusNotice('Synced PCB layout from schematic');
+                window.setTimeout(() => setStatusNotice(null), 2000);
+              }}
+              title="Re-arrange PCB footprints to match your Schematic layout without overlaps"
+            >
+              <Layers size={13} /> Sync Layout
             </button>
           </>
         )}
@@ -3646,12 +3706,33 @@ export function App() {
           </div>
 
           <div className="cad-canvas-area">
-            {(viewMode === 'schematic' || viewMode === 'pcb') && (selectedComp || selectedIds.length > 0) && (
+            {(viewMode === 'schematic' || viewMode === 'pcb') && (selectedComp || selectedIds.length > 0) && (() => {
+              let barLeft: number | string = '50%';
+              let barTop = 28;
+              if (viewMode === 'schematic' && selectedComp) {
+                const def = COMPONENT_LIBRARY[selectedComp.kind];
+                const sz = getRotatedSize(def.width, def.height, selectedComp.rotation);
+                const cxPx = schViewport.panX + (selectedComp.x + sz.width / 2) * 24 * schViewport.zoom;
+                const topPx = schViewport.panY + selectedComp.y * 24 * schViewport.zoom;
+                barLeft = Math.min(Math.max(180, cxPx), Math.max(180, schViewport.canvasW - 180));
+                barTop = Math.min(Math.max(28, topPx - 40), Math.max(28, schViewport.canvasH - 44));
+              } else if (viewMode === 'pcb' && selectedId) {
+                const fp = project.pcb.footprints.find((f) => f.componentId === selectedId);
+                if (fp) {
+                  const def = COMPONENT_LIBRARY[fp.kind];
+                  const sz = getRotatedSize(def.footprint.widthMm, def.footprint.heightMm, fp.rotation);
+                  const cxPx = pcbViewport.panX + fp.xMm * 6 * pcbViewport.zoom;
+                  const topPx = pcbViewport.panY + (fp.yMm - sz.height / 2) * 6 * pcbViewport.zoom;
+                  barLeft = Math.min(Math.max(180, cxPx), Math.max(180, pcbViewport.canvasW - 180));
+                  barTop = Math.min(Math.max(28, topPx - 40), Math.max(28, pcbViewport.canvasH - 44));
+                }
+              }
+              return (
               <div
                 style={{
                   position: 'absolute',
-                  top: 10,
-                  left: '50%',
+                  top: barTop,
+                  left: barLeft,
                   transform: 'translateX(-50%)',
                   zIndex: 30,
                   display: 'flex',
@@ -3661,9 +3742,10 @@ export function App() {
                   borderRadius: 6,
                   background: 'var(--bg-header)',
                   border: '1px solid var(--border-strong)',
-                  boxShadow: '0 4px 14px rgba(0, 0, 0, 0.22)',
+                  boxShadow: '0 4px 14px rgba(0, 0, 0, 0.28)',
                   fontSize: 'calc(11.5px * var(--ui-font-scale, 1))',
                   color: 'var(--text)',
+                  whiteSpace: 'nowrap',
                 }}
               >
                 <span style={{ fontWeight: 600, color: 'var(--text-bright)', marginRight: 4 }}>
@@ -3706,76 +3788,98 @@ export function App() {
                   <Trash2 size={12} />
                 </button>
               </div>
-            )}
-            <div key={viewMode} className="cad-view-anim">
-              {viewMode === 'schematic' ? (
-              <SchematicCanvas
-                components={project.components}
-                wires={project.wires}
-                tool={schTool}
-                placingKind={placingKind}
-                placingRotation={placingRotation}
-                selectedId={selectedId}
-                selectedIds={selectedIds}
-                sim={sim}
-                onSelect={(id) => {
-                  setSelectedId(id);
-                  if (id !== null) setSelectedIds([]);
-                  else if (schTool !== 'lasso') setSelectedIds([]);
+              );
+            })()}
+            <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+              <div
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  visibility: viewMode === 'schematic' ? 'visible' : 'hidden',
+                  pointerEvents: viewMode === 'schematic' ? 'auto' : 'none',
                 }}
-                onSelectMany={(ids) => setSelectedIds(ids)}
-                onDragStartSnapshot={pushUndoSnapshot}
-                onMoveComponent={handleMoveComponent}
-                onMoveSelection={handleMoveSelection}
-                onUpdateWirePoints={handleUpdateWirePoints}
-                onPlaceComponent={handlePlaceComponent}
-                onAddWire={handleAddWire}
-                onToggleButton={handleToggleButton}
-                onToggleSwitch={handleToggleSwitch}
-                onKeypadPress={handleKeypadPress}
-                onStatusChange={handleSchStatus}
-                onWireContextMenu={(wire, x, y, net) => setWireMenu({ wire, x, y, net })}
-                zoomAction={zoomAction}
-                showGrid={showGrid}
-                gridStyle={gridStyle}
-                showNodeVoltages={showNodeVoltages}
-                theme={theme}
-                board={project.pcb.board}
-                nets={nets}
-                onPinProbe={(label, voltage, netName) => {
-                  setPinnedProbes((prev) => {
-                    const filtered = prev.filter((p) => p.label !== label);
-                    return [{ label, netName, lastV: voltage }, ...filtered].slice(0, 10);
-                  });
-                  setStatusNotice(
-                    `Probed ${label}${voltage !== undefined ? `: ${voltage.toFixed(2)}V` : ''}`
-                  );
-                  window.setTimeout(() => setStatusNotice(null), 2200);
+              >
+                <SchematicCanvas
+                  components={project.components}
+                  wires={project.wires}
+                  tool={schTool}
+                  placingKind={placingKind}
+                  placingRotation={placingRotation}
+                  selectedId={selectedId}
+                  selectedIds={selectedIds}
+                  sim={sim}
+                  onSelect={(id) => {
+                    setSelectedId(id);
+                    if (id !== null) setSelectedIds([]);
+                    else if (schTool !== 'lasso') setSelectedIds([]);
+                  }}
+                  onSelectMany={(ids) => setSelectedIds(ids)}
+                  onDragStartSnapshot={pushUndoSnapshot}
+                  onMoveComponent={handleMoveComponent}
+                  onMoveSelection={handleMoveSelection}
+                  onUpdateWirePoints={handleUpdateWirePoints}
+                  onPlaceComponent={handlePlaceComponent}
+                  onAddWire={handleAddWire}
+                  onToggleButton={handleToggleButton}
+                  onToggleSwitch={handleToggleSwitch}
+                  onKeypadPress={handleKeypadPress}
+                  onStatusChange={handleSchStatus}
+                  onWireContextMenu={(wire, x, y, net) => setWireMenu({ wire, x, y, net })}
+                  zoomAction={zoomAction}
+                  showGrid={showGrid}
+                  gridStyle={gridStyle}
+                  showNodeVoltages={showNodeVoltages}
+                  theme={theme}
+                  board={project.pcb.board}
+                  nets={nets}
+                  onPinProbe={(label, voltage, netName) => {
+                    setPinnedProbes((prev) => {
+                      const filtered = prev.filter((p) => p.label !== label);
+                      return [{ label, netName, lastV: voltage }, ...filtered].slice(0, 10);
+                    });
+                    setStatusNotice(
+                      `Probed ${label}${voltage !== undefined ? `: ${voltage.toFixed(2)}V` : ''}`
+                    );
+                    window.setTimeout(() => setStatusNotice(null), 2200);
+                  }}
+                  onOpenProperties={() => setOpenRightPanels((p) => ({ ...p, properties: true }))}
+                  captureRef={schCaptureRef}
+                  onViewportChange={setSchViewport}
+                />
+              </div>
+              <div
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  visibility: viewMode === 'pcb' ? 'visible' : 'hidden',
+                  pointerEvents: viewMode === 'pcb' ? 'auto' : 'none',
                 }}
-                onOpenProperties={() => setOpenRightPanels((p) => ({ ...p, properties: true }))}
-              />
-            ) : viewMode === 'pcb' ? (
-              <PcbCanvas
-                board={project.pcb.board}
-                footprints={project.pcb.footprints}
-                traces={project.pcb.traces}
-                nets={nets}
-                ratsnest={ratsnest}
-                drcViolations={drcViolations}
-                tool={pcbTool}
-                activeLayer={activeLayer}
-                traceWidthMm={traceWidthMm}
-                selectedId={selectedId}
-                onSelect={setSelectedId}
-                onMoveFootprint={handleMoveFootprint}
-                onAddTrace={handleAddTrace}
-                onStatusChange={handlePcbStatus}
-                zoomAction={zoomAction}
-                sim={sim}
-                onOpenProperties={() => setOpenRightPanels((p) => ({ ...p, properties: true }))}
-              />
-            ) : (
-              <div className="adobe-code-wrap">
+              >
+                <PcbCanvas
+                  board={project.pcb.board}
+                  footprints={project.pcb.footprints}
+                  traces={project.pcb.traces}
+                  nets={nets}
+                  ratsnest={ratsnest}
+                  drcViolations={drcViolations}
+                  tool={pcbTool}
+                  activeLayer={activeLayer}
+                  traceWidthMm={traceWidthMm}
+                  selectedId={selectedId}
+                  onSelect={setSelectedId}
+                  onMoveFootprint={handleMoveFootprint}
+                  onAddTrace={handleAddTrace}
+                  onStatusChange={handlePcbStatus}
+                  zoomAction={zoomAction}
+                  sim={sim}
+                  onOpenProperties={() => setOpenRightPanels((p) => ({ ...p, properties: true }))}
+                  captureRef={pcbCaptureRef}
+                  onViewportChange={setPcbViewport}
+                />
+              </div>
+              {viewMode === 'code' && (
+                <div style={{ position: 'absolute', inset: 0 }}>
+                  <div className="adobe-code-wrap">
                 <div className="adobe-code-bar" style={{ gap: 8, flexWrap: 'wrap' }}>
                   <span style={{ color: 'var(--text-dim)', fontFamily: 'var(--mono)' }}>
                     firmware/{currentFw.name}
@@ -3860,7 +3964,8 @@ export function App() {
                   }
                 />
               </div>
-            )}
+              </div>
+              )}
             </div>
           </div>
 
@@ -6529,33 +6634,51 @@ export function App() {
                 <X size={13} />
               </button>
             </div>
-            <div className="cad-modal-body" style={{ padding: 16, gap: 10 }}>
-              <div style={{ fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginBottom: 2 }}>
-                Choose an export format for <strong>{project.name}</strong>:
-              </div>
-              <button
-                className="cad-btn-secondary"
-                style={{
-                  textAlign: 'left',
-                  padding: '12px 14px',
-                  height: 'auto',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'flex-start',
-                  gap: 4,
-                }}
-                onClick={async () => {
-                  setExportModalOpen(false);
-                  await handleExportProjectPdf();
-                }}
-              >
-                <span style={{ fontWeight: 700, fontSize: 'calc(13px * var(--ui-font-scale, 1))', color: 'var(--text-bright)' }}>
+            <div className="cad-modal-body" style={{ padding: 16, gap: 12 }}>
+              <div style={{ padding: '10px 12px', borderRadius: 6, background: 'var(--bg-dock)', border: '1px solid var(--border-subtle)', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ fontWeight: 700, fontSize: 'calc(13px * var(--ui-font-scale, 1))', color: 'var(--text-bright)' }}>
                   Export Project as PDF
-                </span>
-                <span style={{ fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', lineHeight: 1.4 }}>
-                  Includes project title at the top, circuit design diagram, and all firmware code files below.
-                </span>
-              </button>
+                </div>
+                <label style={{ fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  Project Name (PDF Title)
+                  <input
+                    className="cad-input"
+                    value={pdfTitle}
+                    onChange={(e) => setPdfTitle(e.target.value)}
+                    placeholder={project.name}
+                  />
+                </label>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text)' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                    <input type="checkbox" checked={pdfIncludeSch} onChange={(e) => setPdfIncludeSch(e.target.checked)} />
+                    <span>Include Schematic Diagram (.sch — full extent)</span>
+                  </label>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                    <input type="checkbox" checked={pdfIncludePcb} onChange={(e) => setPdfIncludePcb(e.target.checked)} />
+                    <span>Include PCB Layout (.pcb — full extent)</span>
+                  </label>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                    <input type="checkbox" checked={pdfIncludeCode} onChange={(e) => setPdfIncludeCode(e.target.checked)} />
+                    <span>Include Firmware Code ({getProjectFirmwareFiles(project).length} files)</span>
+                  </label>
+                </div>
+                <button
+                  className="cad-btn-primary"
+                  disabled={!pdfIncludeSch && !pdfIncludePcb && !pdfIncludeCode}
+                  onClick={async () => {
+                    setExportModalOpen(false);
+                    await handleExportProjectPdf({
+                      title: pdfTitle,
+                      includeSch: pdfIncludeSch,
+                      includePcb: pdfIncludePcb,
+                      includeCode: pdfIncludeCode,
+                    });
+                  }}
+                >
+                  Export PDF
+                </button>
+              </div>
+
               <button
                 className="cad-btn-secondary"
                 style={{

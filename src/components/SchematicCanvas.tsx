@@ -61,6 +61,8 @@ interface SchematicCanvasProps {
   board?: { widthMm: number; heightMm: number };
   onPinProbe?: (label: string, voltage: number | undefined, netName?: string) => void;
   onOpenProperties?: () => void;
+  captureRef?: React.MutableRefObject<(() => string) | null>;
+  onViewportChange?: (vp: { panX: number; panY: number; zoom: number; canvasW: number; canvasH: number }) => void;
 }
 
 const LED_COLORS: Record<string, string> = {
@@ -122,6 +124,8 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
   onPinProbe,
   onOpenProperties,
   nets = [],
+  captureRef,
+  onViewportChange,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -265,37 +269,26 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
     return () => ro.disconnect();
   }, []);
 
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    const container = containerRef.current;
-    if (!canvas || !container) return;
-
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = container.clientWidth;
-    const h = container.clientHeight;
-    canvas.width = w * dpr;
-    canvas.height = h * dpr;
-    canvas.style.width = `${w}px`;
-    canvas.style.height = `${h}px`;
-
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.scale(dpr, dpr);
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-
+  const renderScene = (
+    ctx: CanvasRenderingContext2D,
+    w: number,
+    h: number,
+    viewPan: Point,
+    viewZoom: number,
+    interactive: boolean
+  ) => {
     const isDark = theme === 'dark';
     ctx.fillStyle = isDark ? '#15181e' : '#fcfcfc';
     ctx.fillRect(0, 0, w, h);
 
     ctx.save();
-    ctx.translate(pan.x, pan.y);
-    ctx.scale(zoom, zoom);
+    ctx.translate(viewPan.x, viewPan.y);
+    ctx.scale(viewZoom, viewZoom);
 
-    const startX = Math.floor(-pan.x / zoom / GRID_PX) - 1;
-    const endX = Math.ceil((w - pan.x) / zoom / GRID_PX) + 1;
-    const startY = Math.floor(-pan.y / zoom / GRID_PX) - 1;
-    const endY = Math.ceil((h - pan.y) / zoom / GRID_PX) + 1;
+    const startX = Math.floor(-viewPan.x / viewZoom / GRID_PX) - 1;
+    const endX = Math.ceil((w - viewPan.x) / viewZoom / GRID_PX) + 1;
+    const startY = Math.floor(-viewPan.y / viewZoom / GRID_PX) - 1;
+    const endY = Math.ceil((h - viewPan.y) / viewZoom / GRID_PX) + 1;
 
     if (showGrid) {
       if (gridStyle === 'checks') {
@@ -1389,75 +1382,15 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
       }
     }
 
-    // Magnetic pin snap target ring
-    if (hoveredPin) {
+    // Magnetic pin snap target ring (world space)
+    if (interactive && hoveredPin) {
       const hx = hoveredPin.pos.x * GRID_PX;
       const hy = hoveredPin.pos.y * GRID_PX;
-      const pinV = sim.pinVoltages?.[`${hoveredPin.componentId}:${hoveredPin.pinId}`];
-      const logicStr = pinV === undefined ? '' : pinV > 2.0 ? ' · HIGH' : ' · LOW';
-      const tipText =
-        pinV !== undefined
-          ? `${hoveredPin.refDes}.${hoveredPin.pinName} · ${pinV.toFixed(2)}V${logicStr}`
-          : `${hoveredPin.refDes}.${hoveredPin.pinName}`;
       ctx.strokeStyle = tool === 'probe' ? '#d97706' : '#1473e6';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(hx, hy, 7, 0, Math.PI * 2);
       ctx.stroke();
-
-      ctx.font = '10px "JetBrains Mono", Consolas, monospace';
-      const tipW = Math.max(92, ctx.measureText(tipText).width + 12);
-      ctx.fillStyle = '#1f1f1f';
-      ctx.strokeStyle = '#3c3c3c';
-      ctx.fillRect(hx + 10, hy - 18, tipW, 16);
-      ctx.strokeRect(hx + 10, hy - 18, tipW, 16);
-      ctx.fillStyle = '#f0f0f0';
-      ctx.textAlign = 'left';
-      ctx.fillText(tipText, hx + 15, hy - 7);
-    }
-
-    // Hovering over a wire connection shows connection details tooltip
-    if (hoveredWire && !hoveredPin) {
-      const nets = extractNetlist(components, wires);
-      const startPt = hoveredWire.points[0];
-      const endPt = hoveredWire.points[hoveredWire.points.length - 1];
-      const matchingNet = nets.find((n) =>
-        n.pins.some((p) => {
-          const comp = components.find((c) => c.id === p.componentId);
-          if (!comp) return false;
-          const pos = getPinWorldGridPos(comp, p.pinId);
-          return (
-            pos &&
-            hoveredWire.points.some((wp) => wp.x === pos.x && wp.y === pos.y)
-          );
-        })
-      );
-      const netName = hoveredWire.name || matchingNet?.name || 'Unassigned';
-      const pinsStr = matchingNet
-        ? matchingNet.pins.map((p) => `${p.refDes}.${p.pinId}`).slice(0, 4).join(' ↔ ')
-        : `(${startPt.x},${startPt.y}) → (${endPt.x},${endPt.y})`;
-      const volt = matchingNet ? sim.netVoltages[matchingNet.name] : undefined;
-      const line1 = `${netName}${volt !== undefined ? `  ·  ${volt.toFixed(2)}V` : ''}`;
-      const line2 = pinsStr;
-
-      const tx = hoverGrid.x * GRID_PX + 12;
-      const ty = hoverGrid.y * GRID_PX - 36;
-      ctx.font = '600 10px "JetBrains Mono", Consolas, monospace';
-      const boxW = Math.max(ctx.measureText(line1).width, ctx.measureText(line2).width) + 18;
-      ctx.fillStyle = '#ffffff';
-      ctx.strokeStyle = '#d0d7de';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.roundRect(tx, ty, boxW, 34, 4);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = '#005fb8';
-      ctx.textAlign = 'left';
-      ctx.fillText(line1, tx + 8, ty + 13);
-      ctx.fillStyle = '#57606a';
-      ctx.font = '10px "JetBrains Mono", Consolas, monospace';
-      ctx.fillText(line2, tx + 8, ty + 27);
     }
 
     // Measure ruler overlay
@@ -1522,18 +1455,164 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
 
     ctx.restore();
 
-    drawCanvasRulers({
-      ctx,
-      width: w,
-      height: h,
-      panX: pan.x,
-      panY: pan.y,
-      zoom,
-      pixelsPerUnit: GRID_PX,
-      unitLabel: 'grid',
-      cursorWorld: hoverGrid,
-      dark: theme === 'dark',
-    });
+    if (interactive) {
+      // Un-zoomed 1:1 pin hover tooltip (always readable regardless of canvas zoom)
+      if (hoveredPin) {
+        const hxScreen = viewPan.x + hoveredPin.pos.x * GRID_PX * viewZoom;
+        const hyScreen = viewPan.y + hoveredPin.pos.y * GRID_PX * viewZoom;
+        const pinV = sim.pinVoltages?.[`${hoveredPin.componentId}:${hoveredPin.pinId}`];
+        const logicStr = pinV === undefined ? '' : pinV > 2.0 ? ' · HIGH' : ' · LOW';
+        const tipText =
+          pinV !== undefined
+            ? `${hoveredPin.refDes}.${hoveredPin.pinName} · ${pinV.toFixed(2)}V${logicStr}`
+            : `${hoveredPin.refDes}.${hoveredPin.pinName}`;
+        ctx.save();
+        ctx.font = '600 11px "JetBrains Mono", Consolas, monospace';
+        const tipW = Math.max(100, ctx.measureText(tipText).width + 16);
+        const tx = Math.min(w - tipW - 8, Math.max(28, hxScreen + 12));
+        const ty = Math.max(26, hyScreen - 24);
+        ctx.fillStyle = isDark ? 'rgba(24, 24, 27, 0.96)' : 'rgba(255, 255, 255, 0.96)';
+        ctx.strokeStyle = isDark ? '#3f3f46' : '#cbd5e1';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(tx, ty, tipW, 20, 4);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = isDark ? '#f4f4f5' : '#0f172a';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(tipText, tx + 8, ty + 10);
+        ctx.restore();
+      }
+
+      // Un-zoomed 1:1 wire connection tooltip
+      if (hoveredWire && !hoveredPin) {
+        const nets = extractNetlist(components, wires);
+        const startPt = hoveredWire.points[0];
+        const endPt = hoveredWire.points[hoveredWire.points.length - 1];
+        const matchingNet = nets.find((n) =>
+          n.pins.some((p) => {
+            const comp = components.find((c) => c.id === p.componentId);
+            if (!comp) return false;
+            const pos = getPinWorldGridPos(comp, p.pinId);
+            return pos && hoveredWire.points.some((wp) => wp.x === pos.x && wp.y === pos.y);
+          })
+        );
+        const netName = hoveredWire.name || matchingNet?.name || 'Unassigned';
+        const pinsStr = matchingNet
+          ? matchingNet.pins.map((p) => `${p.refDes}.${p.pinId}`).slice(0, 4).join(' ↔ ')
+          : `(${startPt.x},${startPt.y}) → (${endPt.x},${endPt.y})`;
+        const volt = matchingNet ? sim.netVoltages[matchingNet.name] : undefined;
+        const line1 = `${netName}${volt !== undefined ? `  ·  ${volt.toFixed(2)}V` : ''}`;
+        const line2 = pinsStr;
+
+        ctx.save();
+        ctx.font = '600 11px "JetBrains Mono", Consolas, monospace';
+        const boxW = Math.max(ctx.measureText(line1).width, ctx.measureText(line2).width) + 20;
+        const sx = viewPan.x + hoverGrid.x * GRID_PX * viewZoom;
+        const sy = viewPan.y + hoverGrid.y * GRID_PX * viewZoom;
+        const tx = Math.min(w - boxW - 8, Math.max(28, sx + 12));
+        const ty = Math.max(26, sy - 42);
+        ctx.fillStyle = isDark ? 'rgba(24, 24, 27, 0.96)' : 'rgba(255, 255, 255, 0.96)';
+        ctx.strokeStyle = isDark ? '#3f3f46' : '#cbd5e1';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(tx, ty, boxW, 36, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = isDark ? '#60a5fa' : '#005fb8';
+        ctx.textAlign = 'left';
+        ctx.fillText(line1, tx + 9, ty + 14);
+        ctx.fillStyle = isDark ? '#a1a1aa' : '#57606a';
+        ctx.font = '10.5px "JetBrains Mono", Consolas, monospace';
+        ctx.fillText(line2, tx + 9, ty + 28);
+        ctx.restore();
+      }
+
+      drawCanvasRulers({
+        ctx,
+        width: w,
+        height: h,
+        panX: viewPan.x,
+        panY: viewPan.y,
+        zoom: viewZoom,
+        pixelsPerUnit: GRID_PX,
+        unitLabel: 'grid',
+        cursorWorld: hoverGrid,
+        dark: theme === 'dark',
+      });
+    }
+  };
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const container = containerRef.current;
+    if (!canvas || !container) return;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = container.clientWidth;
+    const h = container.clientHeight;
+    if (w <= 0 || h <= 0) return;
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    canvas.style.width = `${w}px`;
+    canvas.style.height = `${h}px`;
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.scale(dpr, dpr);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+
+    renderScene(ctx, w, h, pan, zoom, true);
+    onViewportChange?.({ panX: pan.x, panY: pan.y, zoom, canvasW: w, canvasH: h });
+
+    if (captureRef) {
+      captureRef.current = () => {
+        let minX = Infinity;
+        let minY = Infinity;
+        let maxX = -Infinity;
+        let maxY = -Infinity;
+        for (const c of components) {
+          const def = COMPONENT_LIBRARY[c.kind];
+          const sz = getRotatedSize(def.width, def.height, c.rotation);
+          minX = Math.min(minX, c.x);
+          minY = Math.min(minY, c.y);
+          maxX = Math.max(maxX, c.x + sz.width);
+          maxY = Math.max(maxY, c.y + sz.height);
+        }
+        for (const wr of wires) {
+          for (const pt of wr.points) {
+            minX = Math.min(minX, pt.x);
+            minY = Math.min(minY, pt.y);
+            maxX = Math.max(maxX, pt.x);
+            maxY = Math.max(maxY, pt.y);
+          }
+        }
+        if (!Number.isFinite(minX)) {
+          minX = 0;
+          minY = 0;
+          maxX = 30;
+          maxY = 20;
+        }
+        const pad = 2.0;
+        const worldW = Math.max(10, maxX - minX + pad * 2) * GRID_PX;
+        const worldH = Math.max(8, maxY - minY + pad * 2) * GRID_PX;
+        const outW = 1400;
+        const outH = Math.max(520, Math.min(1000, Math.round((outW * worldH) / worldW)));
+        const off = document.createElement('canvas');
+        off.width = outW;
+        off.height = outH;
+        const offCtx = off.getContext('2d');
+        if (!offCtx) return '';
+        const fitZoom = Math.min(outW / worldW, outH / worldH);
+        const fitPanX = (outW - worldW * fitZoom) / 2 - (minX - pad) * GRID_PX * fitZoom;
+        const fitPanY = (outH - worldH * fitZoom) / 2 - (minY - pad) * GRID_PX * fitZoom;
+        renderScene(offCtx, outW, outH, { x: fitPanX, y: fitPanY }, fitZoom, false);
+        return off.toDataURL('image/png');
+      };
+    }
   }, [
     components,
     wires,

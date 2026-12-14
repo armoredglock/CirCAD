@@ -36,6 +36,8 @@ interface PcbCanvasProps {
   zoomAction?: { type: 'in' | 'out' | 'reset'; seq: number } | null;
   sim?: SimulationSnapshot;
   onOpenProperties?: () => void;
+  captureRef?: React.MutableRefObject<(() => string) | null>;
+  onViewportChange?: (vp: { panX: number; panY: number; zoom: number; canvasW: number; canvasH: number }) => void;
 }
 
 export const PcbCanvas: React.FC<PcbCanvasProps> = ({
@@ -56,6 +58,8 @@ export const PcbCanvas: React.FC<PcbCanvasProps> = ({
   zoomAction,
   sim,
   onOpenProperties,
+  captureRef,
+  onViewportChange,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -136,31 +140,20 @@ export const PcbCanvas: React.FC<PcbCanvasProps> = ({
     }
   }, [zoomAction]);
 
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    const container = containerRef.current;
-    if (!canvas || !container) return;
-
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = container.clientWidth;
-    const h = container.clientHeight;
-    canvas.width = w * dpr;
-    canvas.height = h * dpr;
-    canvas.style.width = `${w}px`;
-    canvas.style.height = `${h}px`;
-
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.scale(dpr, dpr);
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-
+  const renderPcbScene = (
+    ctx: CanvasRenderingContext2D,
+    w: number,
+    h: number,
+    viewPan: Point,
+    viewZoom: number,
+    interactive: boolean
+  ) => {
     ctx.fillStyle = '#07090e';
     ctx.fillRect(0, 0, w, h);
 
     ctx.save();
-    ctx.translate(pan.x, pan.y);
-    ctx.scale(zoom * MM_TO_PX, zoom * MM_TO_PX);
+    ctx.translate(viewPan.x, viewPan.y);
+    ctx.scale(viewZoom * MM_TO_PX, viewZoom * MM_TO_PX);
 
     // Realistic FR-4 Emerald Soldermask PCB Substrate + Copper Ground Plane Pour
     ctx.fillStyle = '#0a3a22';
@@ -438,18 +431,76 @@ export const PcbCanvas: React.FC<PcbCanvasProps> = ({
 
     ctx.restore();
 
-    drawCanvasRulers({
-      ctx,
-      width: w,
-      height: h,
-      panX: pan.x,
-      panY: pan.y,
-      zoom,
-      pixelsPerUnit: MM_TO_PX,
-      unitLabel: 'mm',
-      cursorWorld: hoverMm,
-      dark: document.documentElement.dataset.theme === 'dark',
-    });
+    if (interactive) {
+      drawCanvasRulers({
+        ctx,
+        width: w,
+        height: h,
+        panX: viewPan.x,
+        panY: viewPan.y,
+        zoom: viewZoom,
+        pixelsPerUnit: MM_TO_PX,
+        unitLabel: 'mm',
+        cursorWorld: hoverMm,
+        dark: document.documentElement.dataset.theme === 'dark',
+      });
+    }
+  };
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const container = containerRef.current;
+    if (!canvas || !container) return;
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = container.clientWidth;
+    const h = container.clientHeight;
+    if (w <= 0 || h <= 0) return;
+    canvas.width = w * dpr;
+    canvas.height = h * dpr;
+    canvas.style.width = `${w}px`;
+    canvas.style.height = `${h}px`;
+
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.scale(dpr, dpr);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+
+    renderPcbScene(ctx, w, h, pan, zoom, true);
+    onViewportChange?.({ panX: pan.x, panY: pan.y, zoom, canvasW: w, canvasH: h });
+
+    if (captureRef) {
+      captureRef.current = () => {
+        const padMm = 6;
+        let minX = -padMm;
+        let minY = -padMm;
+        let maxX = board.widthMm + padMm;
+        let maxY = board.heightMm + padMm;
+        for (const fp of footprints) {
+          const def = COMPONENT_LIBRARY[fp.kind];
+          const sz = getRotatedSize(def.footprint.widthMm, def.footprint.heightMm, fp.rotation);
+          minX = Math.min(minX, fp.xMm - sz.width / 2 - padMm);
+          minY = Math.min(minY, fp.yMm - sz.height / 2 - padMm);
+          maxX = Math.max(maxX, fp.xMm + sz.width / 2 + padMm);
+          maxY = Math.max(maxY, fp.yMm + sz.height / 2 + padMm);
+        }
+        const worldW = Math.max(20, maxX - minX) * MM_TO_PX;
+        const worldH = Math.max(20, maxY - minY) * MM_TO_PX;
+        const outW = 1400;
+        const outH = Math.max(520, Math.min(1000, Math.round((outW * worldH) / worldW)));
+        const off = document.createElement('canvas');
+        off.width = outW;
+        off.height = outH;
+        const offCtx = off.getContext('2d');
+        if (!offCtx) return '';
+        const fitZoom = Math.min(outW / worldW, outH / worldH);
+        const fitPanX = (outW - worldW * fitZoom) / 2 - minX * MM_TO_PX * fitZoom;
+        const fitPanY = (outH - worldH * fitZoom) / 2 - minY * MM_TO_PX * fitZoom;
+        renderPcbScene(offCtx, outW, outH, { x: fitPanX, y: fitPanY }, fitZoom, false);
+        return off.toDataURL('image/png');
+      };
+    }
   }, [
     board,
     footprints,

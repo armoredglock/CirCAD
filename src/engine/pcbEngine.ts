@@ -49,13 +49,38 @@ export function syncFootprintsFromSchematic(
   const existingMap = new Map(existing.map((f) => [f.componentId, f]));
   const result: PcbFootprint[] = [];
 
-  let nextX = 20;
-  let nextY = 20;
+  const physical = components.filter((c) => c.kind !== 'vcc' && c.kind !== 'gnd');
+  let minSchX = Infinity;
+  let maxSchX = -Infinity;
+  let minSchY = Infinity;
+  let maxSchY = -Infinity;
+  for (const c of physical) {
+    const def = COMPONENT_LIBRARY[c.kind];
+    minSchX = Math.min(minSchX, c.x);
+    maxSchX = Math.max(maxSchX, c.x + def.width);
+    minSchY = Math.min(minSchY, c.y);
+    maxSchY = Math.max(maxSchY, c.y + def.height);
+  }
+  const spanX = Math.max(12, maxSchX - minSchX);
+  const spanY = Math.max(10, maxSchY - minSchY);
 
-  for (const comp of components) {
-    // Power symbols (VCC/GND) are virtual schematic symbols, not physical PCB parts
-    if (comp.kind === 'vcc' || comp.kind === 'gnd') continue;
+  const overlapsAny = (cx: number, cy: number, w: number, h: number): boolean => {
+    const pad = 4;
+    for (const other of result) {
+      const oDef = COMPONENT_LIBRARY[other.kind];
+      const ow = oDef.footprint.widthMm;
+      const oh = oDef.footprint.heightMm;
+      if (
+        Math.abs(cx - other.xMm) < (w + ow) / 2 + pad &&
+        Math.abs(cy - other.yMm) < (h + oh) / 2 + pad
+      ) {
+        return true;
+      }
+    }
+    return false;
+  };
 
+  for (const comp of physical) {
     const prev = existingMap.get(comp.id);
     if (prev) {
       result.push({ ...prev, refDes: comp.refDes, kind: comp.kind });
@@ -63,8 +88,32 @@ export function syncFootprintsFromSchematic(
       const def = COMPONENT_LIBRARY[comp.kind];
       const fpW = def.footprint.widthMm;
       const fpH = def.footprint.heightMm;
-      const xMm = Math.min(board.widthMm - 15, Math.max(15, nextX + fpW * 0.25));
-      const yMm = Math.min(board.heightMm - 15, Math.max(15, nextY + fpH * 0.25));
+      const marginX = Math.min(board.widthMm * 0.4, fpW / 2 + 6);
+      const marginY = Math.min(board.heightMm * 0.4, fpH / 2 + 6);
+      const usableW = Math.max(10, board.widthMm - marginX * 2);
+      const usableH = Math.max(10, board.heightMm - marginY * 2);
+
+      const schCx = comp.x + def.width / 2;
+      const schCy = comp.y + def.height / 2;
+      const normX = Number.isFinite(minSchX) ? (schCx - minSchX) / spanX : 0.5;
+      const normY = Number.isFinite(minSchY) ? (schCy - minSchY) / spanY : 0.5;
+
+      let xMm = Math.min(board.widthMm - marginX, Math.max(marginX, marginX + normX * usableW));
+      let yMm = Math.min(board.heightMm - marginY, Math.max(marginY, marginY + normY * usableH));
+
+      // Resolve any bounding-box overlap so boards and parts never stack on top of each other
+      let tries = 0;
+      while (overlapsAny(xMm, yMm, fpW, fpH) && tries < 60) {
+        xMm += 10;
+        if (xMm > board.widthMm - marginX) {
+          xMm = marginX;
+          yMm += 10;
+          if (yMm > board.heightMm - marginY) {
+            yMm = marginY;
+          }
+        }
+        tries++;
+      }
 
       result.push({
         componentId: comp.id,
@@ -72,14 +121,8 @@ export function syncFootprintsFromSchematic(
         kind: comp.kind,
         xMm: Number(xMm.toFixed(2)),
         yMm: Number(yMm.toFixed(2)),
-        rotation: 0,
+        rotation: comp.rotation,
       });
-
-      nextX += Math.max(22, fpW * 0.6 + 8);
-      if (nextX > board.widthMm - 20) {
-        nextX = 20;
-        nextY += Math.max(20, fpH * 0.6 + 8);
-      }
     }
   }
 
