@@ -129,6 +129,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const lastVpRef = useRef({ panX: 0, panY: 0, zoom: 0, canvasW: 0, canvasH: 0 });
 
   const [pan, setPan] = useState<Point>({ x: 64, y: 44 });
   const [zoom, setZoom] = useState<number>(1.0);
@@ -1566,7 +1567,11 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
     ctx.imageSmoothingQuality = 'high';
 
     renderScene(ctx, w, h, pan, zoom, true);
-    onViewportChange?.({ panX: pan.x, panY: pan.y, zoom, canvasW: w, canvasH: h });
+    const lv = lastVpRef.current;
+    if (lv.panX !== pan.x || lv.panY !== pan.y || lv.zoom !== zoom || lv.canvasW !== w || lv.canvasH !== h) {
+      lastVpRef.current = { panX: pan.x, panY: pan.y, zoom, canvasW: w, canvasH: h };
+      onViewportChange?.(lastVpRef.current);
+    }
 
     if (captureRef) {
       captureRef.current = () => {

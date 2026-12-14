@@ -63,6 +63,7 @@ export const PcbCanvas: React.FC<PcbCanvasProps> = ({
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const lastVpRef = useRef({ panX: 0, panY: 0, zoom: 0, canvasW: 0, canvasH: 0 });
   const [animTick, setAnimTick] = useState(0);
   const [resizeTick, setResizeTick] = useState(0);
 
@@ -468,7 +469,11 @@ export const PcbCanvas: React.FC<PcbCanvasProps> = ({
     ctx.imageSmoothingQuality = 'high';
 
     renderPcbScene(ctx, w, h, pan, zoom, true);
-    onViewportChange?.({ panX: pan.x, panY: pan.y, zoom, canvasW: w, canvasH: h });
+    const lv = lastVpRef.current;
+    if (lv.panX !== pan.x || lv.panY !== pan.y || lv.zoom !== zoom || lv.canvasW !== w || lv.canvasH !== h) {
+      lastVpRef.current = { panX: pan.x, panY: pan.y, zoom, canvasW: w, canvasH: h };
+      onViewportChange?.(lastVpRef.current);
+    }
 
     if (captureRef) {
       captureRef.current = () => {

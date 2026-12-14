@@ -104,14 +104,15 @@ export function syncFootprintsFromSchematic(
 
       let xMm = Math.max(marginX, marginX + normX * usableW);
       let yMm = Math.max(marginY, marginY + normY * usableH);
+      const desiredX = xMm;
 
-      // Resolve any bounding-box overlap with generous clearance
+      // Resolve any bounding-box overlap without ever wrapping left of desiredX
       let tries = 0;
       while (overlapsAny(xMm, yMm, fpW, fpH) && tries < 120) {
-        xMm += 16;
-        if (xMm > effW - marginX) {
-          xMm = marginX;
-          yMm += 18;
+        yMm += 18;
+        if (yMm > effH - marginY) {
+          yMm = marginY;
+          xMm = Math.max(desiredX, xMm + 20);
         }
         tries++;
       }
