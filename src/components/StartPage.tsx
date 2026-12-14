@@ -17,6 +17,7 @@ import {
 import { createStarterForBoard } from '../library/templates';
 import { COMPONENT_LIBRARY } from '../library/components';
 import { ComponentPreview } from './ComponentPreview';
+import { ThemedSelect } from './ThemedSelect';
 import type { CircuitProject, ComponentKind } from '../types/eda';
 import {
   getDefaultProjectsDir,
@@ -626,22 +627,21 @@ export const StartPage: React.FC<StartPageProps> = ({
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div className="adobe-field">
                 <label>Target Board</label>
-                <select
-                  className="cad-input"
+                <ThemedSelect
                   value={selectedBoard}
-                  onChange={(e) => {
-                    const k = e.target.value as BoardTemplateKey;
+                  style={{ width: '100%', height: 32 }}
+                  onChange={(val) => {
+                    const k = val as BoardTemplateKey;
                     setSelectedBoard(k);
                     const found = BOARD_OPTIONS.find((b) => b.key === k);
                     if (found) setProjectName(found.defaultProjectName);
                   }}
-                >
-                  {BOARD_OPTIONS.map((opt) => (
-                    <option key={opt.key} value={opt.key}>
-                      {opt.name} ({opt.voltage})
-                    </option>
-                  ))}
-                </select>
+                  options={BOARD_OPTIONS.map((opt) => ({
+                    value: opt.key,
+                    label: opt.name,
+                    hint: opt.voltage,
+                  }))}
+                />
               </div>
 
               <div className="adobe-field">

@@ -57,6 +57,7 @@ import { LogicScope } from './components/LogicScope';
 import { PcbCanvas, type PcbTool } from './components/PcbCanvas';
 import { SchematicCanvas, type SchematicTool } from './components/SchematicCanvas';
 import { StartPage } from './components/StartPage';
+import { ThemedSelect } from './components/ThemedSelect';
 import { solveCircuit, type DrivenPin, type TransientState } from './engine/circuitSolver';
 import {
   AVR_FIRMWARE_PRESETS,
@@ -1945,111 +1946,111 @@ export function App() {
               <tr>
                 <td>UI Font Family</td>
                 <td>
-                  <select
-                    className="cad-select"
+                  <ThemedSelect
                     style={{ width: '100%' }}
                     value={uiFontFamily}
-                    onChange={(e) => setUiFontFamily(e.target.value)}
-                  >
-                    <option value="system">Segoe UI / System (Default)</option>
-                    <option value="inter">Inter Clean</option>
-                    <option value="mono">JetBrains Mono</option>
-                  </select>
+                    onChange={(val) => setUiFontFamily(val)}
+                    options={[
+                      { value: 'system', label: 'Segoe UI / System (Default)' },
+                      { value: 'inter', label: 'Inter Clean' },
+                      { value: 'mono', label: 'JetBrains Mono' },
+                    ]}
+                  />
                 </td>
               </tr>
               <tr>
                 <td>Drawspace Grid Style</td>
                 <td>
-                  <select
-                    className="cad-select"
+                  <ThemedSelect
                     style={{ width: '100%' }}
                     value={gridStyle}
-                    onChange={(e) => setGridStyle(e.target.value as 'checks' | 'dots')}
-                  >
-                    <option value="checks">Engineering Checks</option>
-                    <option value="dots">Dotted Matrix</option>
-                  </select>
+                    onChange={(val) => setGridStyle(val as 'checks' | 'dots')}
+                    options={[
+                      { value: 'checks', label: 'Engineering Checks' },
+                      { value: 'dots', label: 'Dotted Matrix' },
+                    ]}
+                  />
                 </td>
               </tr>
               <tr>
                 <td>Default Wire Color</td>
                 <td>
-                  <select
-                    className="cad-select"
+                  <ThemedSelect
                     style={{ width: '100%' }}
                     value={defaultWireColor}
-                    onChange={(e) => {
-                      setDefaultWireColor(e.target.value);
-                      localStorage.setItem('cf_defaultWireColor', e.target.value);
+                    onChange={(val) => {
+                      setDefaultWireColor(val);
+                      localStorage.setItem('cf_defaultWireColor', val);
                     }}
-                  >
-                    <option value="auto">Auto (Signal Blue)</option>
-                    <option value="#dc2626">Power Red (VCC)</option>
-                    <option value="#1e293b">Ground Slate (GND)</option>
-                    <option value="#16a34a">Data Green (GPIO)</option>
-                    <option value="#d97706">Clock Amber (SCL/SCK)</option>
-                    <option value="#7c3aed">Analog Violet (ADC)</option>
-                  </select>
+                    options={[
+                      { value: 'auto', label: 'Auto (Signal Blue)' },
+                      { value: '#dc2626', label: 'Power Red (VCC)' },
+                      { value: '#1e293b', label: 'Ground Slate (GND)' },
+                      { value: '#16a34a', label: 'Data Green (GPIO)' },
+                      { value: '#d97706', label: 'Clock Amber (SCL/SCK)' },
+                      { value: '#7c3aed', label: 'Analog Violet (ADC)' },
+                    ]}
+                  />
                 </td>
               </tr>
               <tr>
                 <td>PCB Default Trace Width</td>
                 <td>
-                  <select
-                    className="cad-select"
+                  <ThemedSelect
                     style={{ width: '100%' }}
-                    value={defaultTraceWidthMm}
-                    onChange={(e) => {
-                      const v = Number(e.target.value);
+                    value={String(defaultTraceWidthMm)}
+                    onChange={(val) => {
+                      const v = Number(val);
                       setDefaultTraceWidthMm(v);
                       localStorage.setItem('cf_defaultTraceWidthMm', String(v));
                     }}
-                  >
-                    <option value={0.25}>0.25 mm (Fine Signal)</option>
-                    <option value={0.5}>0.50 mm (Standard)</option>
-                    <option value={1.0}>1.00 mm (Power Rail)</option>
-                    <option value={1.5}>1.50 mm (High Current)</option>
-                  </select>
+                    options={[
+                      { value: '0.25', label: '0.25 mm (Fine Signal)' },
+                      { value: '0.5', label: '0.50 mm (Standard)' },
+                      { value: '1', label: '1.00 mm (Power Rail)' },
+                      { value: '1.5', label: '1.50 mm (High Current)' },
+                    ]}
+                  />
                 </td>
               </tr>
               <tr>
                 <td>Simulation Speed</td>
                 <td>
-                  <select
-                    className="cad-select"
+                  <ThemedSelect
                     style={{ width: '100%' }}
-                    value={simSpeed}
-                    onChange={(e) => {
-                      const v = Number(e.target.value);
+                    value={String(simSpeed)}
+                    onChange={(val) => {
+                      const v = Number(val);
                       setSimSpeed(v);
                       localStorage.setItem('cf_simSpeed', String(v));
                     }}
-                  >
-                    <option value={0.5}>0.5x (Slow)</option>
-                    <option value={1}>1.0x (Normal)</option>
-                    <option value={2}>2.0x (Fast)</option>
-                    <option value={4}>4.0x (Turbo)</option>
-                  </select>
+                    options={[
+                      { value: '0.5', label: '0.5x (Slow)' },
+                      { value: '1', label: '1.0x (Normal)' },
+                      { value: '2', label: '2.0x (Fast)' },
+                      { value: '4', label: '4.0x (Turbo)' },
+                    ]}
+                  />
                 </td>
               </tr>
               <tr>
                 <td>Background Autosave</td>
                 <td>
-                  <select
-                    className="cad-select"
+                  <ThemedSelect
                     style={{ width: '100%' }}
-                    value={autosaveIntervalSec}
-                    onChange={(e) => {
-                      const v = Number(e.target.value);
+                    value={String(autosaveIntervalSec)}
+                    onChange={(val) => {
+                      const v = Number(val);
                       setAutosaveIntervalSec(v);
                       localStorage.setItem('cf_autosaveIntervalSec', String(v));
                     }}
-                  >
-                    <option value={0}>Off (Manual Save)</option>
-                    <option value={30}>Every 30 seconds</option>
-                    <option value={60}>Every 60 seconds</option>
-                    <option value={120}>Every 2 minutes</option>
-                  </select>
+                    options={[
+                      { value: '0', label: 'Off (Manual Save)' },
+                      { value: '30', label: 'Every 30 seconds' },
+                      { value: '60', label: 'Every 60 seconds' },
+                      { value: '120', label: 'Every 2 minutes' },
+                    ]}
+                  />
                 </td>
               </tr>
               <tr>
@@ -2197,38 +2198,47 @@ export function App() {
             <X size={13} />
           </button>
         </div>
-        <div className="cad-modal-body" style={{ padding: 16, gap: 12 }}>
-          <div>
-            <div style={{ fontSize: 'calc(15px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-bright)' }}>
-              CirCAD v1.0.3
-            </div>
-            <div style={{ fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginTop: 2 }}>
-              Desktop Schematic Capture, PCB Layout &amp; Multi-MCU Circuit Simulator
-            </div>
-          </div>
-
-          <div style={{ padding: '10px 12px', borderRadius: 6, background: 'var(--bg-dock)', border: '1px solid var(--border-subtle)' }}>
-            <div style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--accent)', marginBottom: 4 }}>
-              AIM
-            </div>
-            <div style={{ fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text)', lineHeight: 1.5 }}>
-              To provide an offline, lightweight desktop tool where students, makers, and hardware engineers can draw schematics, write microcontroller code, test circuit behavior, lay out PCBs, and export Gerber or PDF files in one place.
+        <div className="cad-modal-body" style={{ padding: 18, gap: 14 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <img
+              src="./icon.png"
+              alt="CirCAD"
+              style={{ width: 42, height: 42, borderRadius: 9, border: '1px solid var(--border)', flexShrink: 0 }}
+            />
+            <div>
+              <div style={{ fontSize: 'calc(15.5px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-bright)' }}>
+                CirCAD v1.0.3
+              </div>
+              <div style={{ fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginTop: 2 }}>
+                Desktop Schematic Capture, PCB Layout &amp; Multi-MCU Circuit Simulator
+              </div>
             </div>
           </div>
 
-          <div style={{ padding: '10px 12px', borderRadius: 6, background: 'var(--bg-dock)', border: '1px solid var(--border-subtle)' }}>
-            <div style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--accent)', marginBottom: 4 }}>
-              DEVELOPER
+          <div style={{ padding: '11px 13px', borderRadius: 6, background: 'var(--bg-dock)', border: '1px solid var(--border-subtle)' }}>
+            <div style={{ fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', fontWeight: 600, color: 'var(--text-bright)', marginBottom: 4 }}>
+              Why CirCAD Exists
             </div>
-            <div style={{ fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text)', lineHeight: 1.5 }}>
-              Built by <strong>Sagnik Datta</strong> (armoredglock).
+            <div style={{ fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text)', lineHeight: 1.55 }}>
+              CirCAD is made entirely free — with no subscriptions, paywalls, or cloud lock-in — so students, hobbyists, and engineers can learn electronics, write and test microcontroller firmware, simulate real circuits, and lay out PCBs offline on any machine without barriers.
+            </div>
+          </div>
+
+          <div style={{ padding: '11px 13px', borderRadius: 6, background: 'var(--bg-dock)', border: '1px solid var(--border-subtle)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <div>
+              <div style={{ fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', fontWeight: 600, color: 'var(--text-bright)', marginBottom: 2 }}>
+                Developer
+              </div>
+              <div style={{ fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text)' }}>
+                Built by <strong>Sagnik Datta</strong>
+              </div>
             </div>
             <button
               className="cad-tbtn"
-              style={{ marginTop: 8, height: 26 }}
-              onClick={() => void window.circuitCAD?.openExternal?.('https://github.com/armoredglock/CirCAD')}
+              style={{ height: 28, padding: '0 10px', flexShrink: 0 }}
+              onClick={() => void window.circuitCAD?.openExternal?.('https://github.com/armoredglock')}
             >
-              github.com/armoredglock/CirCAD
+              github.com/armoredglock
             </button>
           </div>
         </div>
@@ -2792,6 +2802,56 @@ export function App() {
               <div className="cad-menu-sep" />
               <button
                 className="cad-menu-action"
+                disabled={!project || project.components.length === 0}
+                onClick={() => {
+                  if (project) {
+                    const allIds = project.components.map((c) => c.id);
+                    setSelectedIds(allIds);
+                    setSelectedId(allIds[0] ?? null);
+                  }
+                  setOpenMenu(null);
+                }}
+              >
+                <span>Select All Components</span>
+                <span className="cad-shortcut">{project?.components.length ?? 0}</span>
+              </button>
+              <button
+                className="cad-menu-action"
+                disabled={selectedIds.length < 2}
+                onClick={() => {
+                  if (selectedIds.length >= 2) {
+                    const idSet = new Set(selectedIds);
+                    updateComponents((comps) => {
+                      const sel = comps.filter((c) => idSet.has(c.id));
+                      const minX = Math.min(...sel.map((c) => c.x));
+                      return comps.map((c) => (idSet.has(c.id) ? { ...c, x: minX } : c));
+                    });
+                  }
+                  setOpenMenu(null);
+                }}
+              >
+                <span>Align Selected Left</span>
+              </button>
+              <button
+                className="cad-menu-action"
+                disabled={selectedIds.length < 2}
+                onClick={() => {
+                  if (selectedIds.length >= 2) {
+                    const idSet = new Set(selectedIds);
+                    updateComponents((comps) => {
+                      const sel = comps.filter((c) => idSet.has(c.id));
+                      const minY = Math.min(...sel.map((c) => c.y));
+                      return comps.map((c) => (idSet.has(c.id) ? { ...c, y: minY } : c));
+                    });
+                  }
+                  setOpenMenu(null);
+                }}
+              >
+                <span>Align Selected Top</span>
+              </button>
+              <div className="cad-menu-sep" />
+              <button
+                className="cad-menu-action"
                 onClick={() => {
                   updateProject((p) => ({
                     ...p,
@@ -3073,24 +3133,18 @@ export function App() {
             </div>
           )}
         </div>
-        <select
-          className="cad-select"
+        <ThemedSelect
           style={{
             height: 26,
-            padding: '0 8px',
-            borderRadius: 5,
+            minWidth: 165,
             background: 'var(--bg-toolbar)',
-            border: '1px solid var(--border)',
-            color: 'var(--text-bright)',
-            fontSize: 'calc(12px * var(--ui-font-scale, 1))',
-            fontWeight: 500,
-            outline: 'none',
-            cursor: 'pointer',
           }}
           value=""
+          placeholder="+ Add Board..."
           title="Quick Add Board"
-          onChange={(e) => {
-            const k = e.target.value as ComponentKind;
+          searchable
+          onChange={(val) => {
+            const k = val as ComponentKind;
             if (k && project) {
               const maxRight = project.components.reduce((acc, c) => {
                 const def = COMPONENT_LIBRARY[c.kind];
@@ -3099,14 +3153,11 @@ export function App() {
               handlePlaceComponent(k, maxRight + 4, 4, 0);
             }
           }}
-        >
-          <option value="">+ Add Board...</option>
-          {COMPONENT_GROUPS[0].items.map((k) => (
-            <option key={k} value={k}>
-              {COMPONENT_LIBRARY[k].name}
-            </option>
-          ))}
-        </select>
+          options={COMPONENT_GROUPS[0].items.map((k) => ({
+            value: k,
+            label: COMPONENT_LIBRARY[k].name,
+          }))}
+        />
 
         {(viewMode === 'schematic' || viewMode === 'pcb') && (
           <>
@@ -3124,23 +3175,25 @@ export function App() {
         {viewMode === 'pcb' && (
           <>
             <div className="cad-sep" />
-            <select
-              className="cad-select"
+            <ThemedSelect
+              style={{ height: 26, minWidth: 120 }}
               value={activeLayer}
-              onChange={(e) => setActiveLayer(e.target.value as PcbLayer)}
-            >
-              <option value="F.Cu">F.Cu (Top)</option>
-              <option value="B.Cu">B.Cu (Bottom)</option>
-            </select>
-            <select
-              className="cad-select"
-              value={traceWidthMm}
-              onChange={(e) => setTraceWidthMm(Number(e.target.value))}
-            >
-              <option value={0.25}>0.25 mm</option>
-              <option value={0.4}>0.40 mm</option>
-              <option value={0.8}>0.80 mm</option>
-            </select>
+              onChange={(val) => setActiveLayer(val as PcbLayer)}
+              options={[
+                { value: 'F.Cu', label: 'F.Cu (Top)' },
+                { value: 'B.Cu', label: 'B.Cu (Bottom)' },
+              ]}
+            />
+            <ThemedSelect
+              style={{ height: 26, minWidth: 96 }}
+              value={String(traceWidthMm)}
+              onChange={(val) => setTraceWidthMm(Number(val))}
+              options={[
+                { value: '0.25', label: '0.25 mm' },
+                { value: '0.4', label: '0.40 mm' },
+                { value: '0.8', label: '0.80 mm' },
+              ]}
+            />
             <button
               className="cad-tbtn"
               disabled={ratsnest.length === 0}
@@ -3954,12 +4007,12 @@ export function App() {
                   <span style={{ color: 'var(--text-dim)', fontFamily: 'var(--mono)' }}>
                     firmware/{currentFw.name}
                   </span>
-                  <select
-                    className="cad-select"
+                  <ThemedSelect
+                    style={{ height: 26, minWidth: 145 }}
                     value={currentFw.language}
                     title="Firmware Language"
-                    onChange={(e) => {
-                      const lang = e.target.value as FirmwareLanguage;
+                    onChange={(val) => {
+                      const lang = val as FirmwareLanguage;
                       updateProject(
                         (p) => ({
                           ...p,
@@ -3970,12 +4023,13 @@ export function App() {
                         false
                       );
                     }}
-                  >
-                    <option value="ino">Arduino (.ino)</option>
-                    <option value="python">MicroPython (.py)</option>
-                    <option value="c">Embedded C (.c)</option>
-                    <option value="cpp">C++ (.cpp)</option>
-                  </select>
+                    options={[
+                      { value: 'ino', label: 'Arduino (.ino)' },
+                      { value: 'python', label: 'MicroPython (.py)' },
+                      { value: 'c', label: 'Embedded C (.c)' },
+                      { value: 'cpp', label: 'C++ (.cpp)' },
+                    ]}
+                  />
                   <button
                     className="cad-tbtn"
                     style={{ height: 26, fontSize: 'calc(11px * var(--ui-font-scale, 1))' }}
@@ -3984,12 +4038,12 @@ export function App() {
                   >
                     <FilePlus2 size={12} /> New File
                   </button>
-                  <select
-                    className="cad-select"
+                  <ThemedSelect
+                    style={{ height: 26, minWidth: 170 }}
                     value={currentFw.boardId ?? ''}
                     title="Assign to MCU Board"
-                    onChange={(e) => {
-                      const boardId = e.target.value || undefined;
+                    onChange={(val) => {
+                      const boardId = val || undefined;
                       updateProject(
                         (p) => ({
                           ...p,
@@ -4000,16 +4054,16 @@ export function App() {
                         false
                       );
                     }}
-                  >
-                    <option value="">Auto (Default MCU)</option>
-                    {project.components
-                      .filter((c) => COMPONENT_LIBRARY[c.kind].category === 'MCU')
-                      .map((mcu) => (
-                        <option key={mcu.id} value={mcu.id}>
-                          {mcu.refDes} ({COMPONENT_LIBRARY[mcu.kind].name})
-                        </option>
-                      ))}
-                  </select>
+                    options={[
+                      { value: '', label: 'Auto (Default MCU)' },
+                      ...project.components
+                        .filter((c) => COMPONENT_LIBRARY[c.kind].category === 'MCU')
+                        .map((mcu) => ({
+                          value: mcu.id,
+                          label: `${mcu.refDes} (${COMPONENT_LIBRARY[mcu.kind].name})`,
+                        })),
+                    ]}
+                  />
                   <button
                     className="cad-btn-primary"
                     style={{ height: 26, marginLeft: 'auto' }}
@@ -4314,25 +4368,21 @@ export function App() {
               </div>
               <div className="cad-dock-body" style={{ padding: 8, display: 'flex', flexDirection: 'column', gap: 8, minHeight: 0, overflow: 'hidden' }}>
                 <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <select
-                    className="cad-select"
-                    style={{ flex: 1, minWidth: 90 }}
+                  <ThemedSelect
+                    style={{ flex: 1, minWidth: 90, height: 26 }}
                     value={currentFw.id}
-                    onChange={(e) => setActiveFirmwareId(e.target.value)}
-                  >
-                    {fwFiles.map((f) => (
-                      <option key={f.id} value={f.id}>
-                        {f.name}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    className="cad-select"
-                    style={{ minWidth: 96 }}
+                    onChange={(val) => setActiveFirmwareId(val)}
+                    options={fwFiles.map((f) => ({
+                      value: f.id,
+                      label: f.name,
+                    }))}
+                  />
+                  <ThemedSelect
+                    style={{ minWidth: 115, height: 26 }}
                     value={currentFw.language}
                     title="Firmware Language"
-                    onChange={(e) => {
-                      const lang = e.target.value as FirmwareLanguage;
+                    onChange={(val) => {
+                      const lang = val as FirmwareLanguage;
                       updateProject(
                         (p) => ({
                           ...p,
@@ -4343,12 +4393,13 @@ export function App() {
                         false
                       );
                     }}
-                  >
-                    <option value="ino">Arduino (.ino)</option>
-                    <option value="python">MicroPython (.py)</option>
-                    <option value="c">Embedded C (.c)</option>
-                    <option value="cpp">C++ (.cpp)</option>
-                  </select>
+                    options={[
+                      { value: 'ino', label: 'Arduino (.ino)' },
+                      { value: 'python', label: 'MicroPython (.py)' },
+                      { value: 'c', label: 'Embedded C (.c)' },
+                      { value: 'cpp', label: 'C++ (.cpp)' },
+                    ]}
+                  />
                   <button
                     className="cad-tbtn"
                     style={{ height: 26, padding: '0 6px', fontSize: 'calc(11px * var(--ui-font-scale, 1))' }}
@@ -4838,26 +4889,26 @@ export function App() {
                       <tr>
                         <td>Color</td>
                         <td>
-                          <select
-                            className="cad-select"
+                          <ThemedSelect
                             style={{ width: '100%' }}
                             value={String(selectedComp.props.color ?? 'red')}
-                            onChange={(e) =>
+                            onChange={(val) =>
                               updateComponents((comps) =>
                                 comps.map((c) =>
                                   c.id === selectedComp.id
-                                    ? { ...c, props: { ...c.props, color: e.target.value } }
+                                    ? { ...c, props: { ...c.props, color: val } }
                                     : c
                                 )
                               )
                             }
-                          >
-                            <option value="red">Red</option>
-                            <option value="green">Green</option>
-                            <option value="blue">Blue</option>
-                            <option value="yellow">Yellow</option>
-                            <option value="amber">Amber</option>
-                          </select>
+                            options={[
+                              { value: 'red', label: 'Red' },
+                              { value: 'green', label: 'Green' },
+                              { value: 'blue', label: 'Blue' },
+                              { value: 'yellow', label: 'Yellow' },
+                              { value: 'amber', label: 'Amber' },
+                            ]}
+                          />
                         </td>
                       </tr>
                     )}
@@ -4960,29 +5011,25 @@ export function App() {
                       <tr>
                         <td>AVR Preset</td>
                         <td>
-                          <select
-                            className="cad-select"
+                          <ThemedSelect
                             style={{ width: '100%' }}
                             value={String(selectedComp.props.firmware ?? 'blink_d13')}
-                            onChange={(e) => {
-                              const fw = e.target.value;
+                            onChange={(val) => {
                               setUseCodeSketch(false);
                               avrInstancesRef.current.delete(selectedComp.id);
                               updateComponents((comps) =>
                                 comps.map((c) =>
                                   c.id === selectedComp.id
-                                    ? { ...c, props: { ...c.props, firmware: fw } }
+                                    ? { ...c, props: { ...c.props, firmware: val } }
                                     : c
                                 )
                               );
                             }}
-                          >
-                            {Object.entries(AVR_FIRMWARE_PRESETS).map(([key, meta]) => (
-                              <option key={key} value={key}>
-                                {meta.label}
-                              </option>
-                            ))}
-                          </select>
+                            options={Object.entries(AVR_FIRMWARE_PRESETS).map(([key, meta]) => ({
+                              value: key,
+                              label: meta.label,
+                            }))}
+                          />
                         </td>
                       </tr>
                     )}
@@ -5106,28 +5153,28 @@ export function App() {
                     <tr>
                       <td>Direction</td>
                       <td>
-                        <select
-                          className="cad-select"
+                        <ThemedSelect
                           style={{ width: '100%' }}
                           value={selectedWire.direction ?? 'none'}
-                          onChange={(e) =>
+                          onChange={(val) =>
                             updateProject((p) => ({
                               ...p,
                               wires: p.wires.map((w) =>
                                 w.id === selectedWire.id
                                   ? {
                                       ...w,
-                                      direction: e.target.value as 'none' | 'forward' | 'reverse',
+                                      direction: val as 'none' | 'forward' | 'reverse',
                                     }
                                   : w
                               ),
                             }))
                           }
-                        >
-                          <option value="none">Bidirectional / None</option>
-                          <option value="forward">Forward (→)</option>
-                          <option value="reverse">Reverse (←)</option>
-                        </select>
+                          options={[
+                            { value: 'none', label: 'Bidirectional / None' },
+                            { value: 'forward', label: 'Forward (→)' },
+                            { value: 'reverse', label: 'Reverse (←)' },
+                          ]}
+                        />
                       </td>
                     </tr>
                   </tbody>

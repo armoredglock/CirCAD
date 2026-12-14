@@ -20,6 +20,12 @@
   "build": {
     "appId": "dev.circad.studio",
     "productName": "CirCAD",
+    "asar": true,
+    "compression": "maximum",
+    "electronLanguages": [
+      "en-US"
+    ],
+    "removePackageScripts": true,
     "directories": {
       "output": "release"
     },
@@ -63,14 +69,12 @@
     }
   },
   "dependencies": {
-    "@tauri-apps/api": "^2.13.0",
     "avr8js": "^0.21.1",
     "lucide-react": "^1.90.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.13.0",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
