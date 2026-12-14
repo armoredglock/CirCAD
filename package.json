@@ -1,7 +1,7 @@
 {
   "name": "circad",
   "private": true,
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Cross-platform PCB design, schematic capture, and multi-MCU circuit simulator",
   "author": "CirCAD <support@circad.dev>",
   "type": "module",

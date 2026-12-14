@@ -70,6 +70,7 @@ import {
   autoRouteRatsnest,
   computeRatsnest,
   exportGerberBundle,
+  fitBoardToFootprints,
   runDrc,
   syncFootprintsFromSchematic,
   type GerberBundle,
@@ -787,16 +788,18 @@ export function App() {
     (updater: (prev: CircuitProject['components']) => CircuitProject['components']) => {
       updateProject((prev) => {
         const nextComponents = updater(prev.components);
+        const nextFootprints = syncFootprintsFromSchematic(
+          nextComponents,
+          prev.pcb.footprints,
+          prev.pcb.board
+        );
         return {
           ...prev,
           components: nextComponents,
           pcb: {
             ...prev.pcb,
-            footprints: syncFootprintsFromSchematic(
-              nextComponents,
-              prev.pcb.footprints,
-              prev.pcb.board
-            ),
+            board: fitBoardToFootprints(prev.pcb.board, nextFootprints),
+            footprints: nextFootprints,
           },
         };
       });
@@ -1448,9 +1451,19 @@ export function App() {
   ) => {
     if (!project) return;
     const def = COMPONENT_LIBRARY[kind];
-    const count = project.components.filter((c) => c.kind === kind).length + 1;
+    const prefixRe = new RegExp(`^${def.prefix}(\\d+)$`);
+    const usedNums = new Set(
+      project.components
+        .map((c) => {
+          const m = prefixRe.exec(c.refDes);
+          return m ? Number(m[1]) : 0;
+        })
+        .filter((n) => n > 0)
+    );
+    let num = 1;
+    while (usedNums.has(num)) num++;
     const id = `${kind}_${Date.now().toString(36)}`;
-    const refDes = `${def.prefix}${count}`;
+    const refDes = `${def.prefix}${num}`;
     updateComponents((prev) => [
       ...prev,
       { id, refDes, kind, x, y, rotation, props: { ...def.defaultProps } },
@@ -2137,7 +2150,7 @@ export function App() {
         <div className="cad-modal-body" style={{ padding: 16, gap: 12 }}>
           <div>
             <div style={{ fontSize: 'calc(15px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-bright)' }}>
-              CirCAD v1.0.1
+              CirCAD v1.0.2
             </div>
             <div style={{ fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginTop: 2 }}>
               Desktop Schematic Capture, PCB Layout &amp; Multi-MCU Circuit Simulator
@@ -3086,13 +3099,17 @@ export function App() {
             <button
               className="cad-tbtn"
               onClick={() => {
-                updateProject((p) => ({
-                  ...p,
-                  pcb: {
-                    ...p.pcb,
-                    footprints: syncFootprintsFromSchematic(p.components, [], p.pcb.board),
-                  },
-                }));
+                updateProject((p) => {
+                  const nextFootprints = syncFootprintsFromSchematic(p.components, [], p.pcb.board);
+                  return {
+                    ...p,
+                    pcb: {
+                      ...p.pcb,
+                      board: fitBoardToFootprints(p.pcb.board, nextFootprints),
+                      footprints: nextFootprints,
+                    },
+                  };
+                });
                 setStatusNotice('Synced PCB layout from schematic');
                 window.setTimeout(() => setStatusNotice(null), 2000);
               }}

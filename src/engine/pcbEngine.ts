@@ -1,4 +1,4 @@
-import { COMPONENT_LIBRARY, rotateMmOffset } from '../library/components';
+import { COMPONENT_LIBRARY, getRotatedSize, rotateMmOffset } from '../library/components';
 import type {
   BoardOutline,
   DrcViolation,
@@ -65,7 +65,7 @@ export function syncFootprintsFromSchematic(
   const spanY = Math.max(10, maxSchY - minSchY);
 
   const overlapsAny = (cx: number, cy: number, w: number, h: number): boolean => {
-    const pad = 4;
+    const pad = 10;
     for (const other of result) {
       const oDef = COMPONENT_LIBRARY[other.kind];
       const ow = oDef.footprint.widthMm;
@@ -88,29 +88,28 @@ export function syncFootprintsFromSchematic(
       const def = COMPONENT_LIBRARY[comp.kind];
       const fpW = def.footprint.widthMm;
       const fpH = def.footprint.heightMm;
-      const marginX = Math.min(board.widthMm * 0.4, fpW / 2 + 6);
-      const marginY = Math.min(board.heightMm * 0.4, fpH / 2 + 6);
-      const usableW = Math.max(10, board.widthMm - marginX * 2);
-      const usableH = Math.max(10, board.heightMm - marginY * 2);
+      const marginX = Math.max(12, fpW / 2 + 8);
+      const marginY = Math.max(12, fpH / 2 + 8);
+      const effW = Math.max(board.widthMm, 280);
+      const effH = Math.max(board.heightMm, 180);
+      const usableW = Math.max(20, effW - marginX * 2);
+      const usableH = Math.max(20, effH - marginY * 2);
 
       const schCx = comp.x + def.width / 2;
       const schCy = comp.y + def.height / 2;
       const normX = Number.isFinite(minSchX) ? (schCx - minSchX) / spanX : 0.5;
       const normY = Number.isFinite(minSchY) ? (schCy - minSchY) / spanY : 0.5;
 
-      let xMm = Math.min(board.widthMm - marginX, Math.max(marginX, marginX + normX * usableW));
-      let yMm = Math.min(board.heightMm - marginY, Math.max(marginY, marginY + normY * usableH));
+      let xMm = Math.max(marginX, marginX + normX * usableW);
+      let yMm = Math.max(marginY, marginY + normY * usableH);
 
-      // Resolve any bounding-box overlap so boards and parts never stack on top of each other
+      // Resolve any bounding-box overlap with generous clearance
       let tries = 0;
-      while (overlapsAny(xMm, yMm, fpW, fpH) && tries < 60) {
-        xMm += 10;
-        if (xMm > board.widthMm - marginX) {
+      while (overlapsAny(xMm, yMm, fpW, fpH) && tries < 120) {
+        xMm += 16;
+        if (xMm > effW - marginX) {
           xMm = marginX;
-          yMm += 10;
-          if (yMm > board.heightMm - marginY) {
-            yMm = marginY;
-          }
+          yMm += 18;
         }
         tries++;
       }
@@ -127,6 +126,21 @@ export function syncFootprintsFromSchematic(
   }
 
   return result;
+}
+
+export function fitBoardToFootprints(
+  board: BoardOutline,
+  footprints: PcbFootprint[]
+): BoardOutline {
+  let reqW = Math.max(board.widthMm, 280);
+  let reqH = Math.max(board.heightMm, 180);
+  for (const fp of footprints) {
+    const def = COMPONENT_LIBRARY[fp.kind];
+    const sz = getRotatedSize(def.footprint.widthMm, def.footprint.heightMm, fp.rotation);
+    reqW = Math.max(reqW, Math.ceil(fp.xMm + sz.width / 2 + 14));
+    reqH = Math.max(reqH, Math.ceil(fp.yMm + sz.height / 2 + 14));
+  }
+  return { widthMm: reqW, heightMm: reqH };
 }
 
 function dist(a: Point, b: Point): number {
