@@ -1003,6 +1003,38 @@ export function App() {
       const tag = (e.target as HTMLElement)?.tagName;
       const inText = tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA';
 
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Tab') {
+        e.preventDefault();
+        if (openTabs.length > 1) {
+          const curSheetId = project.activeSheetId ?? project.sheets?.[0]?.id ?? 'sheet_main';
+          const curTabId =
+            viewMode === 'schematic'
+              ? `sch:${curSheetId}`
+              : viewMode === 'pcb'
+              ? `pcb:${curSheetId}`
+              : `fw:${activeFirmwareId}`;
+          const curIdx = openTabs.indexOf(curTabId);
+          const baseIdx = curIdx >= 0 ? curIdx : 0;
+          const nextIdx = e.shiftKey
+            ? (baseIdx - 1 + openTabs.length) % openTabs.length
+            : (baseIdx + 1) % openTabs.length;
+          const targetTab = openTabs[nextIdx];
+          if (targetTab.startsWith('sch:')) {
+            const sid = targetTab.slice(4);
+            setProject((p) => (p ? { ...p, activeSheetId: sid } : p));
+            setViewMode('schematic');
+          } else if (targetTab.startsWith('pcb:')) {
+            const sid = targetTab.slice(4);
+            setProject((p) => (p ? { ...p, activeSheetId: sid } : p));
+            setViewMode('pcb');
+          } else if (targetTab.startsWith('fw:')) {
+            setActiveFirmwareId(targetTab.slice(3));
+            setViewMode('code');
+          }
+        }
+        return;
+      }
+
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
         e.preventDefault();
         handleSaveProject();
@@ -1072,9 +1104,9 @@ export function App() {
         setTaskbarPartsOpen(false);
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [project, viewMode, rotateSelected, mirrorSelected, deleteSelected, duplicateSelected, handleSaveProject, handleUndo, handleRedo]);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [project, viewMode, openTabs, activeFirmwareId, rotateSelected, mirrorSelected, deleteSelected, duplicateSelected, handleSaveProject, handleUndo, handleRedo]);
 
   useEffect(() => {
     const unsub = window.circuitCAD?.onRequestClose?.(() => {
@@ -2150,7 +2182,7 @@ export function App() {
         <div className="cad-modal-body" style={{ padding: 16, gap: 12 }}>
           <div>
             <div style={{ fontSize: 'calc(15px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-bright)' }}>
-              CirCAD v1.0.2
+              CirCAD v1.0.3
             </div>
             <div style={{ fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginTop: 2 }}>
               Desktop Schematic Capture, PCB Layout &amp; Multi-MCU Circuit Simulator
@@ -3042,8 +3074,11 @@ export function App() {
           onChange={(e) => {
             const k = e.target.value as ComponentKind;
             if (k && project) {
-              const idx = project.components.length;
-              handlePlaceComponent(k, 8 + ((idx * 2) % 14), 6 + ((idx * 2) % 10), 0);
+              const maxRight = project.components.reduce((acc, c) => {
+                const def = COMPONENT_LIBRARY[c.kind];
+                return Math.max(acc, c.x + def.width);
+              }, 2);
+              handlePlaceComponent(k, maxRight + 4, 4, 0);
             }
           }}
         >

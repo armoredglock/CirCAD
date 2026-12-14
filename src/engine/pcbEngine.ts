@@ -49,7 +49,9 @@ export function syncFootprintsFromSchematic(
   const existingMap = new Map(existing.map((f) => [f.componentId, f]));
   const result: PcbFootprint[] = [];
 
-  const physical = components.filter((c) => c.kind !== 'vcc' && c.kind !== 'gnd');
+  const physical = components
+    .filter((c) => c.kind !== 'vcc' && c.kind !== 'gnd')
+    .sort((a, b) => a.x - b.x || a.y - b.y);
   let minSchX = Infinity;
   let maxSchX = -Infinity;
   let minSchY = Infinity;

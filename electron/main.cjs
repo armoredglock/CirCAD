@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, Menu, shell } = require('electron');
 const fs = require('fs');
 const path = require('path');
 
@@ -143,6 +143,9 @@ function createWindow() {
     },
   });
 
+  win.removeMenu();
+  win.setMenuBarVisibility(false);
+
   win.once('ready-to-show', () => {
     win.show();
     let op = 0;
@@ -164,6 +167,7 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  Menu.setApplicationMenu(null);
   ipcMain.on('cad:confirm-close', (event) => {
     const win = BrowserWindow.fromWebContents(event.sender);
     if (win && !win.isDestroyed()) {
