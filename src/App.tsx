@@ -790,7 +790,7 @@ export function App() {
         const nextComponents = updater(prev.components);
         const nextFootprints = syncFootprintsFromSchematic(
           nextComponents,
-          prev.pcb.footprints,
+          [],
           prev.pcb.board
         );
         return {
@@ -1507,10 +1507,19 @@ export function App() {
 
   const handleMoveComponent = (id: string, x: number, y: number) => {
     updateProject(
-      (prev) => ({
-        ...prev,
-        components: prev.components.map((c) => (c.id === id ? { ...c, x, y } : c)),
-      }),
+      (prev) => {
+        const nextComponents = prev.components.map((c) => (c.id === id ? { ...c, x, y } : c));
+        const nextFootprints = syncFootprintsFromSchematic(nextComponents, [], prev.pcb.board);
+        return {
+          ...prev,
+          components: nextComponents,
+          pcb: {
+            ...prev.pcb,
+            board: fitBoardToFootprints(prev.pcb.board, nextFootprints),
+            footprints: nextFootprints,
+          },
+        };
+      },
       false
     );
   };
@@ -1520,17 +1529,26 @@ export function App() {
     const ids = new Set(selectedIds.length > 0 ? selectedIds : selectedId ? [selectedId] : []);
     if (ids.size === 0) return;
     updateProject(
-      (prev) => ({
-        ...prev,
-        components: prev.components.map((c) =>
+      (prev) => {
+        const nextComponents = prev.components.map((c) =>
           ids.has(c.id) ? { ...c, x: c.x + dx, y: c.y + dy } : c
-        ),
-        wires: prev.wires.map((w) =>
-          ids.has(w.id)
-            ? { ...w, points: w.points.map((pt) => ({ x: pt.x + dx, y: pt.y + dy })) }
-            : w
-        ),
-      }),
+        );
+        const nextFootprints = syncFootprintsFromSchematic(nextComponents, [], prev.pcb.board);
+        return {
+          ...prev,
+          components: nextComponents,
+          wires: prev.wires.map((w) =>
+            ids.has(w.id)
+              ? { ...w, points: w.points.map((pt) => ({ x: pt.x + dx, y: pt.y + dy })) }
+              : w
+          ),
+          pcb: {
+            ...prev.pcb,
+            board: fitBoardToFootprints(prev.pcb.board, nextFootprints),
+            footprints: nextFootprints,
+          },
+        };
+      },
       false
     );
   };
