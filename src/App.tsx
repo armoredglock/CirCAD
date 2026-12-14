@@ -26,6 +26,7 @@ import {
   ListChecks,
   Magnet,
   Maximize2,
+  Moon,
   MousePointer,
   Package,
   PanelRightClose,
@@ -41,6 +42,7 @@ import {
   Settings,
   ShieldCheck,
   SlidersHorizontal,
+  Sun,
   Trash2,
   Undo2,
   Upload,
@@ -543,6 +545,15 @@ export function App() {
   const [uiFontFamily, setUiFontFamily] = useState<string>(
     () => localStorage.getItem('cf_uiFontFamily') || 'system'
   );
+  const [uiRadius, setUiRadius] = useState<'sharp' | 'standard' | 'soft'>(
+    () => (localStorage.getItem('cf_uiRadius') as 'sharp' | 'standard' | 'soft') || 'standard'
+  );
+  const [uiDensity, setUiDensity] = useState<'compact' | 'standard' | 'comfortable'>(
+    () => (localStorage.getItem('cf_uiDensity') as 'compact' | 'standard' | 'comfortable') || 'standard'
+  );
+  const [reducedMotion, setReducedMotion] = useState<boolean>(
+    () => localStorage.getItem('cf_reducedMotion') === 'true'
+  );
   const [autoSaveOnSim, setAutoSaveOnSim] = useState<boolean>(
     () => localStorage.getItem('cf_autoSaveOnSim') === 'true'
   );
@@ -670,6 +681,21 @@ export function App() {
       // ignore
     }
   }, [accentPreset, theme]);
+
+  useEffect(() => {
+    const radiusMap = { sharp: '3px', standard: '6px', soft: '10px' };
+    const densityMap = { compact: '0.88', standard: '1', comfortable: '1.14' };
+    document.documentElement.style.setProperty('--ui-radius', radiusMap[uiRadius]);
+    document.documentElement.style.setProperty('--ui-density', densityMap[uiDensity]);
+    document.documentElement.setAttribute('data-reduced-motion', String(reducedMotion));
+    try {
+      localStorage.setItem('cf_uiRadius', uiRadius);
+      localStorage.setItem('cf_uiDensity', uiDensity);
+      localStorage.setItem('cf_reducedMotion', String(reducedMotion));
+    } catch {
+      // ignore
+    }
+  }, [uiRadius, uiDensity, reducedMotion]);
 
   useEffect(() => {
     const fontMap: Record<string, string> = {
@@ -1004,6 +1030,12 @@ export function App() {
       const tag = (e.target as HTMLElement)?.tagName;
       const inText = tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA';
 
+      if (e.key === 'F5') {
+        e.preventDefault();
+        toggleSimulationRef.current();
+        return;
+      }
+
       if ((e.ctrlKey || e.metaKey) && e.key === 'Tab') {
         e.preventDefault();
         if (openTabs.length > 1) {
@@ -1316,6 +1348,7 @@ export function App() {
     return () => window.clearInterval(timer);
   }, [sim.running, project, customHexMap, useCodeSketch, simSpeed]);
 
+  const toggleSimulationRef = useRef<() => void>(() => {});
   const toggleSimulation = () => {
     setSim((s) => {
       const nextRunning = !s.running;
@@ -1328,6 +1361,7 @@ export function App() {
       return next;
     });
   };
+  toggleSimulationRef.current = toggleSimulation;
 
   const handleOpenProjectFromStart = (
     proj: CircuitProject,
@@ -1884,6 +1918,27 @@ export function App() {
           <table className="cad-prop-table" style={{ marginBottom: 0 }}>
             <tbody>
               <tr>
+                <td>Color Theme</td>
+                <td>
+                  <div className="cad-segmented">
+                    <button
+                      type="button"
+                      className={`cad-segmented-btn ${theme === 'light' ? 'active' : ''}`}
+                      onClick={() => setTheme('light')}
+                    >
+                      <Sun size={13} /> Light
+                    </button>
+                    <button
+                      type="button"
+                      className={`cad-segmented-btn ${theme === 'dark' ? 'active' : ''}`}
+                      onClick={() => setTheme('dark')}
+                    >
+                      <Moon size={13} /> Dark
+                    </button>
+                  </div>
+                </td>
+              </tr>
+              <tr>
                 <td>UI Font Size ({uiFontSize.toFixed(1)} px)</td>
                 <td>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -1917,30 +1972,88 @@ export function App() {
               <tr>
                 <td>Accent Color</td>
                 <td>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
                     {[
-                      ['#0078d4', 'VS Code Blue'],
+                      ['#0078d4', 'Steel Blue'],
                       ['#10b981', 'Emerald'],
-                      ['#8b5cf6', 'Violet'],
-                      ['#f59e0b', 'Amber'],
+                      ['#6366f1', 'Indigo'],
+                      ['#d97706', 'Amber'],
                       ['#e11d48', 'Crimson'],
+                      ['#0d9488', 'Teal'],
                     ].map(([hex, name]) => (
                       <button
                         key={hex}
                         title={name}
                         onClick={() => setAccentPreset(hex)}
                         style={{
-                          width: 22,
-                          height: 22,
+                          width: 21,
+                          height: 21,
                           borderRadius: '50%',
                           background: hex,
-                          border: accentPreset === hex ? '2px solid var(--text-bright)' : '2px solid transparent',
+                          border: accentPreset.toLowerCase() === hex.toLowerCase() ? '2px solid var(--text-bright)' : '2px solid transparent',
                           cursor: 'pointer',
-                          boxShadow: accentPreset === hex ? '0 0 0 2px var(--accent)' : 'none',
+                          boxShadow: accentPreset.toLowerCase() === hex.toLowerCase() ? '0 0 0 2px var(--accent)' : 'none',
                         }}
                       />
                     ))}
+                    <label
+                      title="Custom Accent Color"
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 4,
+                        fontSize: 'calc(11px * var(--ui-font-scale, 1))',
+                        color: 'var(--text-dim)',
+                        cursor: 'pointer',
+                        marginLeft: 2,
+                      }}
+                    >
+                      <input
+                        type="color"
+                        value={accentPreset}
+                        onChange={(e) => setAccentPreset(e.target.value)}
+                        style={{
+                          width: 22,
+                          height: 22,
+                          padding: 0,
+                          border: '1px solid var(--border)',
+                          borderRadius: 4,
+                          background: 'transparent',
+                          cursor: 'pointer',
+                        }}
+                      />
+                    </label>
                   </div>
+                </td>
+              </tr>
+              <tr>
+                <td>Corner Style</td>
+                <td>
+                  <ThemedSelect
+                    style={{ width: '100%' }}
+                    value={uiRadius}
+                    onChange={(val) => setUiRadius(val as 'sharp' | 'standard' | 'soft')}
+                    options={[
+                      { value: 'sharp', label: 'Sharp (3px)' },
+                      { value: 'standard', label: 'Standard (6px)' },
+                      { value: 'soft', label: 'Soft (10px)' },
+                    ]}
+                  />
+                </td>
+              </tr>
+              <tr>
+                <td>Workspace Density</td>
+                <td>
+                  <ThemedSelect
+                    style={{ width: '100%' }}
+                    value={uiDensity}
+                    onChange={(val) => setUiDensity(val as 'compact' | 'standard' | 'comfortable')}
+                    options={[
+                      { value: 'compact', label: 'Compact (More Canvas)' },
+                      { value: 'standard', label: 'Standard' },
+                      { value: 'comfortable', label: 'Comfortable' },
+                    ]}
+                  />
                 </td>
               </tr>
               <tr>
@@ -2076,6 +2189,16 @@ export function App() {
                       setConfirmUnsavedExit(e.target.checked);
                       localStorage.setItem('cf_confirmUnsavedExit', String(e.target.checked));
                     }}
+                  />
+                </td>
+              </tr>
+              <tr>
+                <td>Reduce Motion</td>
+                <td>
+                  <input
+                    type="checkbox"
+                    checked={reducedMotion}
+                    onChange={(e) => setReducedMotion(e.target.checked)}
                   />
                 </td>
               </tr>
@@ -2887,6 +3010,7 @@ export function App() {
                 }}
               >
                 <span>{sim.running ? 'Pause Simulation' : 'Start Simulation'}</span>
+                <span className="cad-shortcut">F5</span>
               </button>
               <button
                 className="cad-menu-action"
@@ -3284,6 +3408,7 @@ export function App() {
           <button
             className={`cad-tbtn ${sim.running ? 'stop' : 'run'}`}
             onClick={toggleSimulation}
+            title={sim.running ? 'Stop Simulation (F5)' : 'Start Simulation (F5)'}
           >
             {sim.running ? <Pause size={13} /> : <Play size={13} />}
             {sim.running ? 'Stop' : 'Simulate'}

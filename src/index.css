@@ -1,15 +1,17 @@
 :root {
   color-scheme: light;
   accent-color: #0066cc;
-  --bg-canvas: #fafbfc;
-  --bg-dock: #f3f4f6;
+  --ui-radius: 6px;
+  --ui-density: 1;
+  --bg-canvas: #f8f9fb;
+  --bg-dock: #f1f3f6;
   --bg-header: #ffffff;
-  --bg-toolbar: #f8fafc;
-  --bg-hover: #eaeef2;
-  --bg-active: #e6f0fb;
+  --bg-toolbar: #f7f8fa;
+  --bg-hover: #eaeef3;
+  --bg-active: #e4effb;
   --bg-input: #ffffff;
-  --border: #dfe3e8;
-  --border-subtle: #edf0f3;
+  --border: #dce1e8;
+  --border-subtle: #ebeff4;
   --text: #334155;
   --text-bright: #0f172a;
   --text-dim: #64748b;
@@ -26,24 +28,24 @@
 [data-theme='dark'] {
   color-scheme: dark;
   accent-color: #3794ff;
-  --bg-canvas: #181818;
-  --bg-dock: #1e1e1e;
-  --bg-header: #252526;
-  --bg-toolbar: #2d2d30;
-  --bg-hover: #323236;
-  --bg-active: #094771;
-  --bg-input: #1b1b1c;
-  --border: #333337;
-  --border-subtle: #2b2b2e;
-  --text: #d4d4d4;
-  --text-bright: #ffffff;
-  --text-dim: #8c8c94;
+  --bg-canvas: #14161b;
+  --bg-dock: #1a1d24;
+  --bg-header: #20242c;
+  --bg-toolbar: #242933;
+  --bg-hover: #2c323e;
+  --bg-active: #14365c;
+  --bg-input: #171a20;
+  --border: #2e3440;
+  --border-subtle: #252a34;
+  --text: #d0d7e2;
+  --text-bright: #f3f6fa;
+  --text-dim: #8b95a5;
   --accent: #3794ff;
-  --accent-hover: #4fa6ff;
+  --accent-hover: #52a4ff;
   --text-active: #ffffff;
-  --green: #4ec9b0;
-  --red: #f48771;
-  --amber: #cca700;
+  --green: #3fb998;
+  --red: #f47c6a;
+  --amber: #d9a426;
 }
 
 [data-theme='dark'] ::-webkit-scrollbar-thumb {
@@ -817,7 +819,8 @@ textarea:focus-visible {
 .cad-modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.35);
+  background: rgba(10, 14, 22, 0.48);
+  backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -828,11 +831,11 @@ textarea:focus-visible {
 .cad-modal {
   width: 680px;
   max-width: 92vw;
-  max-height: 82vh;
+  max-height: 84vh;
   background: var(--bg-header);
   border: 1px solid var(--border);
-  border-radius: 8px;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.2);
+  border-radius: calc(var(--ui-radius, 6px) + 2px);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.28);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1558,4 +1561,62 @@ textarea:focus-visible {
   text-align: center;
   font-size: calc(12px * var(--ui-font-scale, 1));
   color: var(--text-dim);
+}
+
+/* Segmented Toggle & Density/Radius Polish */
+.cad-segmented {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  background: var(--bg-dock);
+  border: 1px solid var(--border);
+  border-radius: var(--ui-radius, 6px);
+}
+
+.cad-segmented-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 10px;
+  border: none;
+  border-radius: calc(var(--ui-radius, 6px) - 2px);
+  background: transparent;
+  color: var(--text-dim);
+  font-family: var(--sans);
+  font-size: calc(12px * var(--ui-font-scale, 1));
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.cad-segmented-btn:hover:not(.active) {
+  color: var(--text-bright);
+  background: var(--bg-hover);
+}
+
+.cad-segmented-btn.active {
+  background: var(--bg-header);
+  color: var(--text-bright);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+.cad-tbtn,
+.cad-btn-primary,
+.cad-btn-secondary,
+.cad-input,
+.cad-themed-select {
+  border-radius: var(--ui-radius, 6px);
+  height: calc(28px * var(--ui-density, 1));
+}
+
+.cad-toolbar {
+  min-height: calc(38px * var(--ui-density, 1));
+}
+
+[data-reduced-motion='true'] *,
+[data-reduced-motion='true'] *::before,
+[data-reduced-motion='true'] *::after {
+  animation-duration: 0.001ms !important;
+  transition-duration: 0.001ms !important;
 }
