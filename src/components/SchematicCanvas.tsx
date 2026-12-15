@@ -194,27 +194,38 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
     };
   };
 
-  const findNearestPin = (exact: Point, maxDist = 0.65): HoveredPin | null => {
+  const findNearestPin = (
+    exact: Point,
+    maxDist = 0.65,
+    ignoreBreadboardUnderParts = false
+  ): HoveredPin | null => {
     let best: HoveredPin | null = null;
     let bestD = maxDist;
-    for (const c of components) {
-      const def = COMPONENT_LIBRARY[c.kind];
-      for (const p of def.pins) {
-        const pos = getPinWorldGridPos(c, p.id);
-        if (!pos) continue;
-        const d = Math.hypot(pos.x - exact.x, pos.y - exact.y);
-        if (d <= bestD) {
-          bestD = d;
-          const info = describePinType(p);
-          best = {
-            componentId: c.id,
-            refDes: c.refDes,
-            pinId: p.id,
-            pinName: p.name,
-            pinType: info.label,
-            pinColor: info.color,
-            pos,
-          };
+    const topComp = ignoreBreadboardUnderParts ? hitTestComponent(exact.x, exact.y) : null;
+    const skipBreadboards = Boolean(topComp && !isBreadboardKind(topComp.kind));
+    // Check non-breadboard components first so overlapping part pins win over breadboard tie-points
+    for (const passBreadboards of [false, true]) {
+      if (passBreadboards && skipBreadboards) continue;
+      for (const c of components) {
+        if (isBreadboardKind(c.kind) !== passBreadboards) continue;
+        const def = COMPONENT_LIBRARY[c.kind];
+        for (const p of def.pins) {
+          const pos = getPinWorldGridPos(c, p.id);
+          if (!pos) continue;
+          const d = Math.hypot(pos.x - exact.x, pos.y - exact.y);
+          if (d < bestD - 1e-6 || (best === null && d <= bestD)) {
+            bestD = d;
+            const info = describePinType(p);
+            best = {
+              componentId: c.id,
+              refDes: c.refDes,
+              pinId: p.id,
+              pinName: p.name,
+              pinType: info.label,
+              pinColor: info.color,
+              pos,
+            };
+          }
         }
       }
     }
@@ -1757,7 +1768,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
 
     const exact = screenToExactGrid(e.clientX, e.clientY);
     const g = { x: Math.round(exact.x), y: Math.round(exact.y) };
-    const snapPin = findNearestPin(exact);
+    const snapPin = findNearestPin(exact, 0.65, tool === 'select' && wireDraft.length === 0);
 
     if (tool === 'measure') {
       setMeasureRange({ a: g, b: g, active: true });
@@ -1932,7 +1943,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
     const exact = screenToExactGrid(e.clientX, e.clientY);
     const g = { x: Math.round(exact.x), y: Math.round(exact.y) };
     setHoverGrid(g);
-    setHoveredPin(findNearestPin(exact));
+    setHoveredPin(findNearestPin(exact, 0.65, tool === 'select' && wireDraft.length === 0));
     setHoveredWire(hitTestWire(exact.x, exact.y));
 
     if (measureRange?.active) {
