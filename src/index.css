@@ -814,7 +814,7 @@ textarea:focus-visible {
 .cad-modal {
   width: 680px;
   max-width: 92vw;
-  max-height: 84vh;
+  max-height: 88vh;
   background: var(--bg-header);
   border: 1px solid var(--border);
   border-radius: var(--ui-radius, 3px);
@@ -836,6 +836,7 @@ textarea:focus-visible {
   font-weight: 600;
   font-size: calc(14px * var(--ui-font-scale, 1));
   color: var(--text-bright);
+  flex-shrink: 0;
 }
 
 .cad-modal-body {
@@ -844,6 +845,8 @@ textarea:focus-visible {
   flex-direction: column;
   gap: 10px;
   min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
 }
 
 /* Code Editor (VS Code Light / Dark+ Syntax Highlighting) */
