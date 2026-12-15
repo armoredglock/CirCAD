@@ -57,6 +57,7 @@ import { CodeEditor } from './components/CodeEditor';
 import { ComponentPreview } from './components/ComponentPreview';
 import { LogicScope } from './components/LogicScope';
 import { PcbCanvas, type PcbTool } from './components/PcbCanvas';
+import { Pcb3DView } from './components/Pcb3DView';
 import { SchematicCanvas, type SchematicTool } from './components/SchematicCanvas';
 import { StartPage } from './components/StartPage';
 import { ThemedSelect } from './components/ThemedSelect';
@@ -379,7 +380,12 @@ export function App() {
   // Resizable panes, Theme & Pro Tools
   const [bottomDockHeight, setBottomDockHeight] = useState<number>(150);
   const [showNodeVoltages, setShowNodeVoltages] = useState<boolean>(false);
-  const [pinnedProbes, setPinnedProbes] = useState<Array<{ label: string; netName?: string; lastV?: number }>>([]);
+  const [pinnedProbes, setPinnedProbes] = useState<Array<{ label: string; netName?: string; lastV?: number; trigger?: 'none' | 'high' | 'low' }>>([]);
+  const pinnedProbesRef = useRef(pinnedProbes);
+  pinnedProbesRef.current = pinnedProbes;
+  const [analogHistory, setAnalogHistory] = useState<Array<{ t: number; voltages: Record<string, number> }>>([]);
+  const [schematicStyle, setSchematicStyle] = useState<'realistic' | 'ieee'>('realistic');
+  const [pcb3D, setPcb3D] = useState<boolean>(false);
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     try {
       const qTheme = new URLSearchParams(window.location.search).get('theme');
@@ -1383,8 +1389,39 @@ export function App() {
         ? [...simRef.current.logicHistory, { t: nextTimeMs, pins: mcuPins[firstMcuId] }].slice(-48)
         : simRef.current.logicHistory;
 
+      // Record analog probe history & check Pin Breakpoints
+      let hitBreakpointMsg: string | null = null;
+      const probes = pinnedProbesRef.current;
+      if (probes.length > 0) {
+        const snapVoltages: Record<string, number> = {};
+        const updatedProbes = probes.map((pr) => {
+          let v = pr.lastV;
+          if (pr.netName && solved.netVoltages[pr.netName] !== undefined) {
+            v = solved.netVoltages[pr.netName];
+          } else {
+            const [rDes, pName] = pr.label.split('.');
+            const comp = proj.components.find((c) => c.refDes === rDes);
+            const pinDef = comp ? COMPONENT_LIBRARY[comp.kind]?.pins.find((p) => p.name === pName) : undefined;
+            if (comp && pinDef && solved.pinVoltages[`${comp.id}:${pinDef.id}`] !== undefined) {
+              v = solved.pinVoltages[`${comp.id}:${pinDef.id}`];
+            }
+          }
+          if (v !== undefined) {
+            snapVoltages[pr.label] = v;
+            if (pr.trigger === 'high' && v > 2.5) {
+              hitBreakpointMsg = `[breakpoint] Paused: ${pr.label} went HIGH (${v.toFixed(2)}V)`;
+            } else if (pr.trigger === 'low' && v < 0.8) {
+              hitBreakpointMsg = `[breakpoint] Paused: ${pr.label} went LOW (${v.toFixed(2)}V)`;
+            }
+          }
+          return { ...pr, lastV: v };
+        });
+        setPinnedProbes(updatedProbes);
+        setAnalogHistory((ah) => [...ah.slice(-59), { t: nextTimeMs, voltages: snapVoltages }]);
+      }
+
       const nextSnap: SimulationSnapshot = {
-        running: true,
+        running: hitBreakpointMsg ? false : true,
         simTimeMs: nextTimeMs,
         cycles: totalCycles,
         netVoltages: solved.netVoltages,
@@ -1401,7 +1438,7 @@ export function App() {
         componentPowerMw: solved.componentPowerMw,
         mcuPins,
         logicHistory: nextLogic,
-        serialOutput: nextSerial,
+        serialOutput: hitBreakpointMsg ? [...nextSerial, hitBreakpointMsg].slice(-80) : nextSerial,
         mcuEngineLabel: engineLabels[0] ?? 'DC Nodal Solver',
       };
       simRef.current = nextSnap;
@@ -3377,6 +3414,16 @@ export function App() {
           </>
         )}
 
+        {viewMode === 'schematic' && (
+          <button
+            className={`cad-tbtn ${schematicStyle === 'ieee' ? 'active' : ''}`}
+            onClick={() => setSchematicStyle((s) => (s === 'realistic' ? 'ieee' : 'realistic'))}
+            title="Toggle Tinkercad-style IEEE Engineering Schematic Sheet"
+          >
+            <FileCode2 size={13} /> {schematicStyle === 'ieee' ? 'IEEE Sheet' : 'Schematic View'}
+          </button>
+        )}
+
         {viewMode === 'pcb' && (
           <>
             <div className="cad-sep" />
@@ -3427,6 +3474,13 @@ export function App() {
               title="Re-arrange PCB footprints to match your Schematic layout without overlaps"
             >
               <Layers size={13} /> Sync Layout
+            </button>
+            <button
+              className={`cad-tbtn ${pcb3D ? 'active' : ''}`}
+              onClick={() => setPcb3D((v) => !v)}
+              title="Toggle Interactive 3D Isometric PCB Board Preview"
+            >
+              <Package size={13} /> 3D View
             </button>
           </>
         )}
@@ -4174,6 +4228,9 @@ export function App() {
                   onOpenProperties={() => setOpenRightPanels((p) => ({ ...p, properties: true }))}
                   captureRef={schCaptureRef}
                   onViewportChange={setSchViewport}
+                  schematicStyle={schematicStyle}
+                  projectName={project.name}
+                  sheetName={activeSheet.name}
                 />
               </div>
               <div
@@ -4184,27 +4241,31 @@ export function App() {
                   pointerEvents: viewMode === 'pcb' ? 'auto' : 'none',
                 }}
               >
-                <PcbCanvas
-                  board={project.pcb.board}
-                  footprints={project.pcb.footprints}
-                  traces={project.pcb.traces}
-                  nets={nets}
-                  ratsnest={ratsnest}
-                  drcViolations={drcViolations}
-                  tool={pcbTool}
-                  activeLayer={activeLayer}
-                  traceWidthMm={traceWidthMm}
-                  selectedId={selectedId}
-                  onSelect={setSelectedId}
-                  onMoveFootprint={handleMoveFootprint}
-                  onAddTrace={handleAddTrace}
-                  onStatusChange={handlePcbStatus}
-                  zoomAction={zoomAction}
-                  sim={sim}
-                  onOpenProperties={() => setOpenRightPanels((p) => ({ ...p, properties: true }))}
-                  captureRef={pcbCaptureRef}
-                  onViewportChange={setPcbViewport}
-                />
+                {pcb3D ? (
+                  <Pcb3DView pcb={project.pcb} theme={theme} />
+                ) : (
+                  <PcbCanvas
+                    board={project.pcb.board}
+                    footprints={project.pcb.footprints}
+                    traces={project.pcb.traces}
+                    nets={nets}
+                    ratsnest={ratsnest}
+                    drcViolations={drcViolations}
+                    tool={pcbTool}
+                    activeLayer={activeLayer}
+                    traceWidthMm={traceWidthMm}
+                    selectedId={selectedId}
+                    onSelect={setSelectedId}
+                    onMoveFootprint={handleMoveFootprint}
+                    onAddTrace={handleAddTrace}
+                    onStatusChange={handlePcbStatus}
+                    zoomAction={zoomAction}
+                    sim={sim}
+                    onOpenProperties={() => setOpenRightPanels((p) => ({ ...p, properties: true }))}
+                    captureRef={pcbCaptureRef}
+                    onViewportChange={setPcbViewport}
+                  />
+                )}
               </div>
               {viewMode === 'code' && (
                 <div style={{ position: 'absolute', inset: 0 }}>
@@ -4419,9 +4480,9 @@ export function App() {
 
               <div className="cad-console-pane">
                 <div className="cad-dock-header">
-                  <span>Logic Scope</span>
+                  <span>Oscilloscope &amp; Logic</span>
                 </div>
-                <LogicScope history={sim.logicHistory} />
+                <LogicScope history={sim.logicHistory} analogHistory={analogHistory} />
               </div>
             </div>
           </section>
@@ -5831,9 +5892,35 @@ export function App() {
                         }}
                       >
                         <span style={{ color: 'var(--text-bright)' }}>{probe.label}</span>
-                        <span style={{ color: 'var(--accent)', fontWeight: 600 }}>
-                          {probe.lastV !== undefined ? `${probe.lastV.toFixed(2)} V` : '—'}
-                        </span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                          <button
+                            className={`cad-tbtn ${probe.trigger && probe.trigger !== 'none' ? 'active' : ''}`}
+                            style={{ height: 18, padding: '0 5px', fontSize: 'calc(9.5px * var(--ui-font-scale, 1))' }}
+                            title="Cycle Breakpoint Trigger (Off -> Pause on HIGH -> Pause on LOW)"
+                            onClick={() =>
+                              setPinnedProbes((prev) =>
+                                prev.map((p) =>
+                                  p.label === probe.label
+                                    ? {
+                                        ...p,
+                                        trigger:
+                                          p.trigger === 'high'
+                                            ? 'low'
+                                            : p.trigger === 'low'
+                                            ? 'none'
+                                            : 'high',
+                                      }
+                                    : p
+                                )
+                              )
+                            }
+                          >
+                            {probe.trigger === 'high' ? 'BP:HI' : probe.trigger === 'low' ? 'BP:LO' : 'BP'}
+                          </button>
+                          <span style={{ color: 'var(--accent)', fontWeight: 600 }}>
+                            {probe.lastV !== undefined ? `${probe.lastV.toFixed(2)} V` : '—'}
+                          </span>
+                        </div>
                       </div>
                     ))
                   )}

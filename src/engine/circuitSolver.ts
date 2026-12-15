@@ -774,8 +774,12 @@ export function solveCircuit(
       const vb = b >= 0 ? voltages[b] : 0;
       const r = Math.max(1, Number(comp.props.resistanceOhms ?? 220));
       const iMa = ((va - vb) / r) * 1000;
+      const pMw = Math.abs((va - vb) * iMa);
       componentCurrentsMa[comp.id] = Number(iMa.toFixed(4));
-      componentPowerMw[comp.id] = Number(Math.abs((va - vb) * iMa).toFixed(4));
+      componentPowerMw[comp.id] = Number(pMw.toFixed(4));
+      if (pMw > 250) {
+        blownComponents[comp.id] = `Thermal overload (${pMw.toFixed(0)} mW > 250 mW 1/4W)`;
+      }
     } else if (comp.kind === 'capacitor') {
       const p1 = getNet(comp.id, '1');
       const p2 = getNet(comp.id, '2');

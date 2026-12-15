@@ -3,6 +3,7 @@ import { extractNetlist } from '../engine/netlist';
 import { drawMcuBoardDiagram } from './boardRenderer';
 import { drawCanvasRulers } from './canvasRulers';
 import { drawRealisticComponent } from './componentRenderer';
+import { drawIeeeSheetFrame, renderIeeeComponent } from './ieeeSchematicRenderer';
 import {
   COMPONENT_LIBRARY,
   getPinWorldGridPos,
@@ -79,6 +80,9 @@ interface SchematicCanvasProps {
   onOpenProperties?: () => void;
   captureRef?: React.MutableRefObject<(() => string) | null>;
   onViewportChange?: (vp: { panX: number; panY: number; zoom: number; canvasW: number; canvasH: number }) => void;
+  schematicStyle?: 'realistic' | 'ieee';
+  projectName?: string;
+  sheetName?: string;
 }
 
 const LED_COLORS: Record<string, string> = {
@@ -142,6 +146,9 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
   nets = [],
   captureRef,
   onViewportChange,
+  schematicStyle = 'realistic',
+  projectName = 'CirCAD Project',
+  sheetName = 'main',
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -395,6 +402,22 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
       return undefined;
     };
 
+    if (schematicStyle === 'ieee') {
+      let minX = 0;
+      let minY = 0;
+      let maxX = 48;
+      let maxY = 32;
+      for (const c of components) {
+        const def = COMPONENT_LIBRARY[c.kind];
+        const sz = getRotatedSize(def.width, def.height, c.rotation);
+        minX = Math.min(minX, c.x - 4);
+        minY = Math.min(minY, c.y - 4);
+        maxX = Math.max(maxX, c.x + sz.width + 6);
+        maxY = Math.max(maxY, c.y + sz.height + 6);
+      }
+      drawIeeeSheetFrame(ctx, GRID_PX, projectName, sheetName, isDark, minX, minY, maxX, maxY);
+    }
+
     for (const wire of wires) {
       const isSelected = wire.id === selectedId || selectedIds.includes(wire.id);
       const isHovered = hoveredWire?.id === wire.id;
@@ -405,7 +428,16 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
         sim.running && isWireConnected && wireNetV !== undefined && Math.abs(wireNetV) > 0.35
       );
       const wireColor =
-        wire.color || (isWireEnergized ? '#3b82f6' : isDark ? '#94a3b8' : '#475569');
+        wire.color ||
+        (schematicStyle === 'ieee'
+          ? isDark
+            ? '#2dd4bf'
+            : '#0f766e'
+          : isWireEnergized
+          ? '#3b82f6'
+          : isDark
+          ? '#94a3b8'
+          : '#475569');
 
       if (isSelected || isHovered) {
         ctx.strokeStyle = isSelected ? 'rgba(0, 95, 184, 0.25)' : 'rgba(0, 95, 184, 0.14)';
@@ -580,7 +612,23 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
         ctx.translate(-cx, 0);
       }
 
-      if (def.category === 'MCU') {
+      if (schematicStyle === 'ieee') {
+        renderIeeeComponent(
+          ctx,
+          comp as SchematicComponent,
+          def,
+          px,
+          py,
+          pw,
+          ph,
+          cx,
+          cy,
+          GRID_PX,
+          sim,
+          isDark,
+          rotateLocalPoint
+        );
+      } else if (def.category === 'MCU') {
         drawMcuBoardDiagram(
           ctx,
           comp.kind,
@@ -1226,7 +1274,23 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
         const pinPx = px + local.x * GRID_PX;
         const pinPy = py + local.y * GRID_PX;
 
-        if (def.category === 'MCU') {
+        if (schematicStyle === 'ieee') {
+        renderIeeeComponent(
+          ctx,
+          comp as SchematicComponent,
+          def,
+          px,
+          py,
+          pw,
+          ph,
+          cx,
+          cy,
+          GRID_PX,
+          sim,
+          isDark,
+          rotateLocalPoint
+        );
+      } else if (def.category === 'MCU') {
           const effSide =
             comp.rotation === 0
               ? pin.side
