@@ -8,7 +8,6 @@ import {
   Sun,
   Cpu,
   Layers,
-  Code2,
   Sparkles,
   Keyboard,
   LayoutGrid,
@@ -572,9 +571,9 @@ export const StartPage: React.FC<StartPageProps> = ({
               style={{
                 flex: 1,
                 minHeight: 210,
-                background: 'var(--bg-dock)',
-                border: '1px solid var(--border-subtle)',
-                borderRadius: 8,
+                background: 'var(--bg-canvas)',
+                border: '1px solid var(--border)',
+                borderRadius: 'var(--ui-radius, 3px)',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
@@ -721,28 +720,51 @@ export const StartPage: React.FC<StartPageProps> = ({
           </section>
 
           <section className="adobe-home-section" style={{ gap: 10 }}>
-            <div className="adobe-section-header">
-              <span>Workspace Highlights</span>
+            <div className="adobe-section-header" style={{ marginBottom: 8 }}>
+              <span>Quick Start Circuits</span>
+              <span style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', fontWeight: 400 }}>
+                1-Click Launch
+              </span>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 'calc(12.5px * var(--ui-font-scale, 1))' }}>
-                <Cpu size={16} color="var(--accent)" />
-                <span>
-                  <strong>20+ Real Boards &amp; Breadboards:</strong> Arduino, ESP32, RPi 4/5, Pico, Teensy, STM32 &amp; MB-102/400/170 breadboards.
-                </span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 'calc(12.5px * var(--ui-font-scale, 1))' }}>
-                <Code2 size={16} color="var(--accent)" />
-                <span>
-                  <strong>Multi-MCU Firmware:</strong> Create &amp; import multiple <code>.ino</code>, <code>.py</code> (MicroPython), or <code>.c</code> files per board.
-                </span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 'calc(12.5px * var(--ui-font-scale, 1))' }}>
-                <Layers size={16} color="var(--accent)" />
-                <span>
-                  <strong>Pro PCB &amp; Gerber Export:</strong> Multi-layer F.Cu/B.Cu routing, DRC, and RS-274X Gerber + Excellon drill export.
-                </span>
-              </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
+              {[
+                { key: 'arduino_uno' as BoardTemplateKey, title: 'Arduino Uno R3', sub: 'ATmega328P · Blink + Button' },
+                { key: 'esp32_devkit' as BoardTemplateKey, title: 'ESP32 DevKit v1', sub: 'Wi-Fi MCU · GPIO2 Demo' },
+                { key: 'rpi_pico' as BoardTemplateKey, title: 'Raspberry Pi Pico', sub: 'RP2040 · GP25 Blink' },
+                { key: 'blank' as BoardTemplateKey, title: 'Blank Schematic', sub: 'Empty Grid & PCB Canvas' },
+              ].map((tpl) => (
+                <button
+                  key={tpl.key}
+                  type="button"
+                  className="cad-tbtn"
+                  style={{
+                    height: 'auto',
+                    padding: '8px 10px',
+                    flexDirection: 'column',
+                    alignItems: 'flex-start',
+                    gap: 2,
+                    borderColor: 'var(--border)',
+                    background: 'var(--bg-dock)',
+                    textAlign: 'left',
+                  }}
+                  onClick={() => {
+                    const name =
+                      tpl.key === 'blank'
+                        ? 'Custom_Board_v1'
+                        : BOARD_OPTIONS.find((b) => b.key === tpl.key)?.defaultProjectName ?? 'Project_v1';
+                    const proj = createStarterForBoard(tpl.key, name);
+                    const label = BOARD_OPTIONS.find((b) => b.key === tpl.key)?.name ?? 'Custom';
+                    onOpenProject(proj, '', label);
+                  }}
+                >
+                  <span style={{ fontWeight: 600, fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text-bright)' }}>
+                    {tpl.title}
+                  </span>
+                  <span style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', fontFamily: 'var(--mono)' }}>
+                    {tpl.sub}
+                  </span>
+                </button>
+              ))}
             </div>
           </section>
         </div>

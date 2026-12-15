@@ -1,7 +1,7 @@
 :root {
   color-scheme: light;
   accent-color: #0066cc;
-  --ui-radius: 6px;
+  --ui-radius: 3px;
   --ui-density: 1;
   --bg-canvas: #f8f9fb;
   --bg-dock: #f1f3f6;
@@ -208,12 +208,12 @@ textarea:focus-visible {
 
 /* Menu Bar */
 .cad-menubar {
-  height: 28px;
+  height: 26px;
   background: var(--bg-header);
   border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
-  padding: 0 8px;
+  padding: 0 6px;
   gap: 2px;
 }
 
@@ -294,13 +294,13 @@ textarea:focus-visible {
 
 /* Toolbar */
 .cad-toolbar {
-  height: 40px;
-  background: var(--bg-header);
+  height: 36px;
+  background: var(--bg-toolbar);
   border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
-  padding: 0 12px;
-  gap: 8px;
+  padding: 0 10px;
+  gap: 6px;
   overflow: hidden;
   flex-wrap: nowrap;
   white-space: nowrap;
@@ -567,29 +567,30 @@ textarea:focus-visible {
 
 /* Document Tabs */
 .cad-tabs {
-  height: 32px;
-  background: var(--bg-toolbar);
+  height: 29px;
+  background: var(--bg-dock);
   border-bottom: 1px solid var(--border);
   display: flex;
   align-items: stretch;
-  padding: 0 6px;
-  gap: 2px;
+  padding: 0 4px;
+  gap: 1px;
 }
 
 .cad-tab {
-  padding: 0 14px;
+  padding: 0 12px;
   border: none;
+  border-right: 1px solid var(--border-subtle);
   border-bottom: 2px solid transparent;
   background: transparent;
   color: var(--text-dim);
   font-family: var(--sans);
-  font-size: calc(13.5px * var(--ui-font-scale, 1));
+  font-size: calc(12.5px * var(--ui-font-scale, 1));
   font-weight: 500;
   display: inline-flex;
   align-items: center;
   gap: 6px;
   cursor: pointer;
-  transition: color 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+  transition: color 0.1s ease, background 0.1s ease, border-color 0.1s ease;
 }
 
 .cad-tab:hover {
@@ -816,12 +817,12 @@ textarea:focus-visible {
   max-height: 84vh;
   background: var(--bg-header);
   border: 1px solid var(--border);
-  border-radius: calc(var(--ui-radius, 6px) + 2px);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.28);
+  border-radius: var(--ui-radius, 3px);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.36);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  animation: fadeSlideUp 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: fadeSlideUp 0.14s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .cad-modal-header {

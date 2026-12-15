@@ -549,7 +549,7 @@ export function App() {
     () => localStorage.getItem('cf_uiFontFamily') || 'system'
   );
   const [uiRadius, setUiRadius] = useState<'sharp' | 'standard' | 'soft'>(
-    () => (localStorage.getItem('cf_uiRadius') as 'sharp' | 'standard' | 'soft') || 'standard'
+    () => (localStorage.getItem('cf_uiRadius') as 'sharp' | 'standard' | 'soft') || 'sharp'
   );
   const [uiDensity, setUiDensity] = useState<'compact' | 'standard' | 'comfortable'>(
     () => (localStorage.getItem('cf_uiDensity') as 'compact' | 'standard' | 'comfortable') || 'standard'
@@ -2373,67 +2373,52 @@ export function App() {
             <X size={13} />
           </button>
         </div>
-        <div className="cad-modal-body" style={{ padding: 20, gap: 14 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+        <div className="cad-modal-body" style={{ padding: 18, gap: 14 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <img
               src="./icon.png"
               alt="CirCAD"
-              style={{ width: 48, height: 48, borderRadius: 10, border: '1px solid var(--border)', flexShrink: 0 }}
+              style={{ width: 44, height: 44, borderRadius: 4, border: '1px solid var(--border)', flexShrink: 0 }}
             />
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 'calc(16.5px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-bright)' }}>
-                  CirCAD
-                </span>
-                <span style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', fontFamily: 'var(--mono)', padding: '1px 7px', borderRadius: 4, background: 'var(--bg-active)', color: 'var(--text-active)', fontWeight: 600 }}>
-                  v2.0.0
-                </span>
+              <div style={{ fontSize: 'calc(16px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-bright)' }}>
+                CirCAD v2.0.0
               </div>
-              <div style={{ fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginTop: 3 }}>
+              <div style={{ fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginTop: 2 }}>
                 Schematic Capture, Multi-MCU Simulation &amp; Dual-Layer PCB Studio
               </div>
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {['100% Free Forever', 'Offline-First', 'Tinkercad-Compatible Sketches', 'Windows · macOS · Linux'].map((tag) => (
-              <span
-                key={tag}
-                style={{
-                  fontSize: 'calc(11px * var(--ui-font-scale, 1))',
-                  padding: '3px 8px',
-                  borderRadius: 'var(--ui-radius, 6px)',
-                  background: 'var(--bg-dock)',
-                  border: '1px solid var(--border-subtle)',
-                  color: 'var(--text)',
-                }}
-              >
-                {tag}
-              </span>
-            ))}
+          <table className="cad-prop-table" style={{ marginBottom: 0 }}>
+            <tbody>
+              <tr>
+                <td>License &amp; Access</td>
+                <td style={{ color: 'var(--text-bright)', fontWeight: 600 }}>100% Free &amp; Offline (No subscriptions or accounts)</td>
+              </tr>
+              <tr>
+                <td>Firmware Support</td>
+                <td>Arduino (.ino), MicroPython (.py), C/C++ · Tinkercad pin aliases</td>
+              </tr>
+              <tr>
+                <td>Platforms</td>
+                <td>Windows (x64), macOS (Intel / Apple Silicon), Linux (x64)</td>
+              </tr>
+              <tr>
+                <td>Developer</td>
+                <td style={{ color: 'var(--text-bright)', fontWeight: 600 }}>Sagnik Datta</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div style={{ padding: '10px 12px', borderRadius: 'var(--ui-radius, 3px)', background: 'var(--bg-dock)', border: '1px solid var(--border-subtle)', fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text)', lineHeight: 1.55 }}>
+            CirCAD is built completely free so students, hobbyists, and engineers can draw schematics, run Tinkercad-compatible firmware, inspect live voltages and faults, and export manufacturing-ready Gerbers offline on any machine.
           </div>
 
-          <div style={{ padding: '12px 14px', borderRadius: 'var(--ui-radius, 6px)', background: 'var(--bg-dock)', border: '1px solid var(--border-subtle)' }}>
-            <div style={{ fontSize: 'calc(12px * var(--ui-font-scale, 1))', fontWeight: 600, color: 'var(--text-bright)', marginBottom: 4 }}>
-              Why CirCAD Exists
-            </div>
-            <div style={{ fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text)', lineHeight: 1.6 }}>
-              CirCAD is built completely free — with no subscriptions, paywalls, accounts, or cloud lock-in — so students, makers, and hardware engineers can learn electronics, run Tinkercad-compatible Arduino and MicroPython code, simulate real circuits, and design PCBs offline on any computer.
-            </div>
-          </div>
-
-          <div style={{ padding: '12px 14px', borderRadius: 'var(--ui-radius, 6px)', background: 'var(--bg-dock)', border: '1px solid var(--border-subtle)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-            <div>
-              <div style={{ fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', fontWeight: 600, color: 'var(--text-bright)', marginBottom: 2 }}>
-                Created by Sagnik Datta
-              </div>
-              <div style={{ fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>
-                Independent desktop CAD &amp; embedded simulation project
-              </div>
-            </div>
+          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
             <button
               className="cad-btn-secondary"
-              style={{ height: 28, padding: '0 12px', flexShrink: 0 }}
+              style={{ height: 28, padding: '0 12px' }}
               onClick={() => void window.circuitCAD?.openExternal?.('https://github.com/armoredglock')}
             >
               github.com/armoredglock
