@@ -13,6 +13,7 @@ export interface TransientState {
   indCurrents: Record<string, number>;
   timer555Q?: Record<string, boolean>;
   blownFuses?: Record<string, boolean>;
+  clockTimeSec?: number;
 }
 
 export interface SolveResult {
@@ -627,6 +628,44 @@ export function solveCircuit(
           getNet(comp.id, '2'),
           Boolean(comp.props.pressed) ? 0.05 : 1e8
         );
+      } else if (comp.kind === 'button_4pin') {
+        const p1a = getNet(comp.id, '1A');
+        const p1b = getNet(comp.id, '1B');
+        const p2a = getNet(comp.id, '2A');
+        const p2b = getNet(comp.id, '2B');
+        stampResistor(p1a, p1b, 0.02);
+        stampResistor(p2a, p2b, 0.02);
+        stampResistor(p1a, p2a, Boolean(comp.props.pressed) ? 0.05 : 1e8);
+      } else if (comp.kind === 'toggle_switch') {
+        stampResistor(
+          getNet(comp.id, '1'),
+          getNet(comp.id, '2'),
+          Boolean(comp.props.closed) ? 0.05 : 1e8
+        );
+      } else if (comp.kind === 'dip_switch_4') {
+        for (let ch = 1; ch <= 4; ch++) {
+          stampResistor(
+            getNet(comp.id, `${ch}A`),
+            getNet(comp.id, `${ch}B`),
+            Boolean(comp.props[`sw${ch}`]) ? 0.05 : 1e8
+          );
+        }
+      } else if (comp.kind === 'clock_gen') {
+        const vccNet = getNet(comp.id, 'VCC');
+        const gndNet = getNet(comp.id, 'GND');
+        const outNet = getNet(comp.id, 'OUT');
+        const vcc = vccNet >= 0 ? voltages[vccNet] : 5.0;
+        const gnd = gndNet >= 0 ? voltages[gndNet] : 0;
+        const freqHz = Math.max(0.1, Number(comp.props.freqHz ?? 2));
+        const ampV = Math.max(1, Number(comp.props.amplitudeV ?? 5));
+        const t = (prevState?.clockTimeSec ?? 0) + dtSec;
+        const high = Math.floor(t * freqHz * 2) % 2 === 0;
+        const targetV = high ? Math.min(vcc > gnd + 1 ? vcc : ampV, ampV) : gnd;
+        if (outNet >= 0) {
+          const gOut = 1 / 25;
+          G[outNet][outNet] += gOut;
+          I[outNet] += targetV * gOut;
+        }
       } else if (comp.kind === 'slide_switch') {
         const closed = Boolean(comp.props.closed);
         const com = getNet(comp.id, 'COM');
@@ -717,6 +756,7 @@ export function solveCircuit(
     indCurrents: {},
     timer555Q: nextTimer555Q,
     blownFuses: nextBlownFuses,
+    clockTimeSec: (prevState?.clockTimeSec ?? 0) + dtSec,
   };
 
   for (const [key, netName] of pinToNet.entries()) {

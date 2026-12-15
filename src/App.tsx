@@ -177,6 +177,7 @@ const COMPONENT_GROUPS: Array<{ label: string; items: ComponentKind[] }> = [
       'nmos_fet',
       'opamp',
       'timer_555',
+      'clock_gen',
       'optocoupler',
       'shift_reg_74hc595',
       'stepper_a4988',
@@ -219,7 +220,10 @@ const COMPONENT_GROUPS: Array<{ label: string; items: ComponentKind[] }> = [
     label: 'Inputs & Sensors',
     items: [
       'button',
+      'button_4pin',
       'slide_switch',
+      'toggle_switch',
+      'dip_switch_4',
       'ldr',
       'thermistor_ntc',
       'hall_sensor',
@@ -283,6 +287,10 @@ const COMPONENT_ALIASES: Partial<Record<ComponentKind, string>> = {
   soil_moisture: 'plant water',
   hx711_loadcell: 'weight scale',
   logic_and: 'gate boolean 74hc08',
+  button_4pin: 'tactile push button 4 pin switch tinkercad',
+  toggle_switch: 'spst toggle lever switch',
+  dip_switch_4: '4 way dip switch bank',
+  clock_gen: 'timer square wave oscillator pulse clock generator',
   logic_or: 'gate boolean 74hc32',
   logic_not: 'gate inverter 74hc04',
   shift_reg_74hc595: 'io expander',
@@ -337,8 +345,11 @@ function getPlacementHint(kind: ComponentKind): string {
   if (kind === 'led' || kind === 'rgb_led') {
     return 'LED: Connect Anode (A) through a 220Ω–1kΩ resistor to a signal/VCC pin, and Cathode (K) to GND.';
   }
-  if (kind === 'button' || kind === 'slide_switch') {
+  if (kind === 'button' || kind === 'button_4pin' || kind === 'slide_switch' || kind === 'toggle_switch' || kind === 'dip_switch_4') {
     return 'Switch/Button: Connect one side to an input GPIO (with 10kΩ pull-down to GND) and the other to 5V/3.3V.';
+  }
+  if (kind === 'clock_gen') {
+    return 'Square-Wave Timer / Clock: Connect VCC & GND, then wire OUT to any clock input, counter, or LED (adjust Hz in Live Sim Inputs).';
   }
   if (kind === 'voltmeter') {
     return 'Digital Voltmeter: Connect (+) and (-) across any two nodes to measure live voltage difference during simulation.';
@@ -6048,7 +6059,11 @@ export function App() {
                 {(() => {
                   const interactiveKinds = new Set<ComponentKind>([
                     'button',
+                    'button_4pin',
                     'slide_switch',
+                    'toggle_switch',
+                    'dip_switch_4',
+                    'clock_gen',
                     'potentiometer',
                     'ldr',
                     'thermistor_ntc',
@@ -6095,7 +6110,7 @@ export function App() {
                           {c.refDes} · {COMPONENT_LIBRARY[c.kind]?.name}
                         </span>
                       </div>
-                      {c.kind === 'button' && (
+                      {(c.kind === 'button' || c.kind === 'button_4pin') && (
                         <button
                           className={`cad-tbtn ${c.props.pressed ? 'active' : ''}`}
                           style={{ width: '100%', justifyContent: 'center' }}
@@ -6104,7 +6119,7 @@ export function App() {
                           {c.props.pressed ? 'Pressed (ON)' : 'Released (OFF)'}
                         </button>
                       )}
-                      {c.kind === 'slide_switch' && (
+                      {(c.kind === 'slide_switch' || c.kind === 'toggle_switch') && (
                         <button
                           className={`cad-tbtn ${c.props.closed ? 'active' : ''}`}
                           style={{ width: '100%', justifyContent: 'center' }}
@@ -6112,6 +6127,37 @@ export function App() {
                         >
                           {c.props.closed ? 'Switched ON' : 'Switched OFF'}
                         </button>
+                      )}
+                      {c.kind === 'dip_switch_4' && (
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4 }}>
+                          {[1, 2, 3, 4].map((ch) => {
+                            const on = Boolean(c.props[`sw${ch}`]);
+                            return (
+                              <button
+                                key={ch}
+                                className={`cad-tbtn ${on ? 'active' : ''}`}
+                                style={{ justifyContent: 'center', height: 24, padding: '0 4px' }}
+                                onClick={() => updateProp(c.id, `sw${ch}`, !on)}
+                              >
+                                SW{ch}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                      {c.kind === 'clock_gen' && (
+                        <label style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>
+                          Frequency ({Number(c.props.freqHz ?? 2)} Hz)
+                          <input
+                            type="range"
+                            min={0.5}
+                            max={20}
+                            step={0.5}
+                            style={{ width: '100%' }}
+                            value={Number(c.props.freqHz ?? 2)}
+                            onChange={(e) => updateProp(c.id, 'freqHz', Number(e.target.value))}
+                          />
+                        </label>
                       )}
                       {c.kind === 'potentiometer' && (
                         <label style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>

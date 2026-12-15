@@ -70,7 +70,11 @@ export type ComponentKind =
   | 'voltmeter'
   // Inputs & Sensors (Wokwi)
   | 'button'
+  | 'button_4pin'
   | 'slide_switch'
+  | 'toggle_switch'
+  | 'dip_switch_4'
+  | 'clock_gen'
   | 'ldr'
   | 'ultrasonic'
   | 'dht22'

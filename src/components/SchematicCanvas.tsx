@@ -27,7 +27,23 @@ interface HoveredPin {
   refDes: string;
   pinId: string;
   pinName: string;
+  pinType: string;
+  pinColor: string;
   pos: Point;
+}
+
+function describePinType(pin: { id: string; name: string; direction: string }): { label: string; color: string } {
+  const dir = pin.direction;
+  const n = (pin.name || pin.id).toUpperCase();
+  if (dir === 'ground' || n.includes('GND')) return { label: 'Ground (GND)', color: '#94a3b8' };
+  if (dir === 'power' || n === '5V' || n === '3V3' || n === 'VCC' || n === 'VIN') return { label: 'Power Rail', color: '#ef4444' };
+  if (n.includes('~') || n.includes('PWM')) return { label: 'PWM / Digital I/O', color: '#3b82f6' };
+  if (/^A\d+$/.test(n) || n.includes('ADC')) return { label: 'Analog / I/O', color: '#a855f7' };
+  if (/(TX|RX|SDA|SCL|SCK|MOSI|MISO)/.test(n)) return { label: 'Serial / Bus I/O', color: '#f59e0b' };
+  if (dir === 'io') return { label: 'Digital I/O', color: '#3b82f6' };
+  if (dir === 'input') return { label: 'Input', color: '#06b6d4' };
+  if (dir === 'output') return { label: 'Output', color: '#10b981' };
+  return { label: 'Passive', color: '#64748b' };
 }
 
 interface SchematicCanvasProps {
@@ -182,11 +198,14 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
         const d = Math.hypot(pos.x - exact.x, pos.y - exact.y);
         if (d <= bestD) {
           bestD = d;
+          const info = describePinType(p);
           best = {
             componentId: c.id,
             refDes: c.refDes,
             pinId: p.id,
             pinName: p.name,
+            pinType: info.label,
+            pinColor: info.color,
             pos,
           };
         }
@@ -1465,24 +1484,28 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
         const logicStr = pinV === undefined ? '' : pinV > 2.0 ? ' · HIGH' : ' · LOW';
         const tipText =
           pinV !== undefined
-            ? `${hoveredPin.refDes}.${hoveredPin.pinName} · ${pinV.toFixed(2)}V${logicStr}`
-            : `${hoveredPin.refDes}.${hoveredPin.pinName}`;
+            ? `${hoveredPin.refDes}.${hoveredPin.pinName} · ${hoveredPin.pinType} · ${pinV.toFixed(2)}V${logicStr}`
+            : `${hoveredPin.refDes}.${hoveredPin.pinName} · ${hoveredPin.pinType}`;
         ctx.save();
         ctx.font = '600 11px "JetBrains Mono", Consolas, monospace';
-        const tipW = Math.max(100, ctx.measureText(tipText).width + 16);
+        const tipW = Math.max(120, ctx.measureText(tipText).width + 26);
         const tx = Math.min(w - tipW - 8, Math.max(28, hxScreen + 12));
         const ty = Math.max(26, hyScreen - 24);
-        ctx.fillStyle = isDark ? 'rgba(24, 24, 27, 0.96)' : 'rgba(255, 255, 255, 0.96)';
-        ctx.strokeStyle = isDark ? '#3f3f46' : '#cbd5e1';
+        ctx.fillStyle = isDark ? 'rgba(23, 24, 28, 0.96)' : 'rgba(255, 255, 255, 0.97)';
+        ctx.strokeStyle = isDark ? '#32363f' : '#cbd5e1';
         ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.roundRect(tx, ty, tipW, 20, 4);
+        ctx.roundRect(tx, ty, tipW, 22, 3);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = isDark ? '#f4f4f5' : '#0f172a';
+        ctx.fillStyle = hoveredPin.pinColor;
+        ctx.beginPath();
+        ctx.arc(tx + 10, ty + 11, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = isDark ? '#f4f6f9' : '#0f172a';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.fillText(tipText, tx + 8, ty + 10);
+        ctx.fillText(tipText, tx + 18, ty + 11);
         ctx.restore();
       }
 
@@ -1741,12 +1764,12 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
         return;
       }
       onSelect(hitComp.id);
-      if (hitComp.kind === 'button' && sim.running) {
+      if ((hitComp.kind === 'button' || hitComp.kind === 'button_4pin') && sim.running) {
         setPressedButtonId(hitComp.id);
         onToggleButton(hitComp.id, true);
         return;
       }
-      if (hitComp.kind === 'slide_switch' && sim.running) {
+      if ((hitComp.kind === 'slide_switch' || hitComp.kind === 'toggle_switch') && sim.running) {
         onToggleSwitch?.(hitComp.id);
         return;
       }

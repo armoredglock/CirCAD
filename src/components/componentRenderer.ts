@@ -304,6 +304,150 @@ export function drawRealisticComponent(
     return true;
   }
 
+  if (comp.kind === 'button_4pin') {
+    const pressed = Boolean(comp.props.pressed);
+    // 4-leg tactile push button (bridged pairs 1A-1B, 2A-2B)
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 2.2;
+    [1, 3].forEach((dy) => {
+      const a = rotateLocalPoint(0, dy, 4, 4, comp.rotation);
+      const b = rotateLocalPoint(4, dy, 4, 4, comp.rotation);
+      ctx.beginPath();
+      ctx.moveTo(px + a.x * gridPx, py + a.y * gridPx);
+      ctx.lineTo(px + b.x * gridPx, py + b.y * gridPx);
+      ctx.stroke();
+    });
+
+    ctx.fillStyle = '#cbd5e1';
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(cx - 22, cy - 22, 44, 44, 3);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#b45309';
+    [
+      [-15, -15],
+      [15, -15],
+      [-15, 15],
+      [15, 15],
+    ].forEach(([dx, dy]) => {
+      ctx.beginPath();
+      ctx.arc(cx + dx, cy + dy, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    });
+
+    ctx.fillStyle = pressed ? '#005fb8' : '#1e293b';
+    ctx.beginPath();
+    ctx.arc(cx, cy, pressed ? 10 : 12, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = labelCol;
+    ctx.font = '600 11px "JetBrains Mono", Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(`${comp.refDes}${pressed ? ' [ON]' : ''}`, cx, cy + 34);
+    return true;
+  }
+
+  if (comp.kind === 'toggle_switch') {
+    const closed = Boolean(comp.props.closed);
+    const p1 = rotateLocalPoint(0, 1, 4, 2, comp.rotation);
+    const p2 = rotateLocalPoint(4, 1, 4, 2, comp.rotation);
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(px + p1.x * gridPx, py + p1.y * gridPx);
+    ctx.lineTo(px + p2.x * gridPx, py + p2.y * gridPx);
+    ctx.stroke();
+
+    ctx.fillStyle = '#1e293b';
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 1.4;
+    ctx.fillRect(cx - 16, cy - 11, 32, 22);
+    ctx.strokeRect(cx - 16, cy - 11, 32, 22);
+
+    // Metallic hex bushing + toggle lever
+    ctx.fillStyle = '#94a3b8';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 6.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = closed ? '#38bdf8' : '#cbd5e1';
+    ctx.lineWidth = 3.2;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(closed ? cx + 11 : cx - 11, cy - 8);
+    ctx.stroke();
+
+    ctx.fillStyle = labelCol;
+    ctx.font = '600 11px "JetBrains Mono", Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(`${comp.refDes} [${closed ? 'ON' : 'OFF'}]`, cx, cy + 23);
+    return true;
+  }
+
+  if (comp.kind === 'dip_switch_4') {
+    ctx.fillStyle = '#b91c1c';
+    ctx.strokeStyle = '#7f1d1d';
+    ctx.lineWidth = 1.4;
+    ctx.fillRect(cx - 24, cy - 42, 48, 84);
+    ctx.strokeRect(cx - 24, cy - 42, 48, 84);
+
+    for (let i = 0; i < 4; i++) {
+      const sy = cy - 30 + i * 20;
+      const on = Boolean(comp.props[`sw${i + 1}`]);
+      ctx.fillStyle = '#450a0a';
+      ctx.fillRect(cx - 14, sy - 5, 28, 10);
+      ctx.fillStyle = on ? '#f8fafc' : '#cbd5e1';
+      ctx.fillRect(on ? cx + 2 : cx - 12, sy - 4, 10, 8);
+      ctx.fillStyle = '#fca5a5';
+      ctx.font = '600 9px "JetBrains Mono", Consolas, monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText(String(i + 1), cx - 21, sy + 3);
+    }
+
+    ctx.fillStyle = labelCol;
+    ctx.font = '600 11px "JetBrains Mono", Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(comp.refDes, cx, cy - 48);
+    return true;
+  }
+
+  if (comp.kind === 'clock_gen') {
+    const freqHz = Number(comp.props.freqHz ?? 2);
+    const outV = sim.pinVoltages?.[`${comp.id}:OUT`] ?? 0;
+    const high = outV > 2.0;
+
+    ctx.fillStyle = '#1e293b';
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(px + 8, py + 8, pw - 16, ph - 16);
+    ctx.strokeRect(px + 8, py + 8, pw - 16, ph - 16);
+
+    // Crystal can + pulse LED
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(cx - 14, cy - 16, 28, 12);
+    ctx.fillStyle = high ? '#22c55e' : '#334155';
+    ctx.beginPath();
+    ctx.arc(cx + 22, cy - 10, 4, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '700 11px "JetBrains Mono", Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(`${freqHz} Hz`, cx, cy + 12);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '600 9.5px "JetBrains Mono", Consolas, monospace';
+    ctx.fillText('CLK TIMER', cx, cy + 25);
+
+    ctx.fillStyle = labelCol;
+    ctx.font = '600 11px "JetBrains Mono", Consolas, monospace';
+    ctx.fillText(comp.refDes, cx, py - 4);
+    return true;
+  }
+
   if (comp.kind === 'capacitor') {
     const p1 = rotateLocalPoint(0, 1, 4, 2, comp.rotation);
     const p2 = rotateLocalPoint(4, 1, 4, 2, comp.rotation);

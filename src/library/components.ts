@@ -1023,6 +1023,82 @@ export const COMPONENT_LIBRARY: Record<ComponentKind, ComponentDef> = {
     },
   },
 
+  button_4pin: {
+    kind: 'button_4pin',
+    name: 'Tactile Push Button (4-Pin)',
+    category: 'Input',
+    prefix: 'SW',
+    width: 4,
+    height: 4,
+    defaultProps: { pressed: false },
+    pins: [
+      { id: '1A', name: '1A', dx: 0, dy: 1, side: 'left', direction: 'passive' },
+      { id: '1B', name: '1B', dx: 4, dy: 1, side: 'right', direction: 'passive' },
+      { id: '2A', name: '2A', dx: 0, dy: 3, side: 'left', direction: 'passive' },
+      { id: '2B', name: '2B', dx: 4, dy: 3, side: 'right', direction: 'passive' },
+    ],
+    footprint: {
+      name: 'SW_PUSH_6x6mm_4Pin',
+      widthMm: 6.5,
+      heightMm: 6.5,
+      pads: [
+        { pinId: '1A', xMm: -3.25, yMm: -2.25, widthMm: 1.5, heightMm: 1.5, drillMm: 1.0, shape: 'circle' },
+        { pinId: '1B', xMm: 3.25, yMm: -2.25, widthMm: 1.5, heightMm: 1.5, drillMm: 1.0, shape: 'circle' },
+        { pinId: '2A', xMm: -3.25, yMm: 2.25, widthMm: 1.5, heightMm: 1.5, drillMm: 1.0, shape: 'circle' },
+        { pinId: '2B', xMm: 3.25, yMm: 2.25, widthMm: 1.5, heightMm: 1.5, drillMm: 1.0, shape: 'circle' },
+      ],
+    },
+  },
+
+  toggle_switch: {
+    kind: 'toggle_switch',
+    name: 'Toggle Switch (SPST)',
+    category: 'Input',
+    prefix: 'SW',
+    width: 4,
+    height: 2,
+    defaultProps: { closed: false },
+    pins: [
+      { id: '1', name: '1', dx: 0, dy: 1, side: 'left', direction: 'passive' },
+      { id: '2', name: '2', dx: 4, dy: 1, side: 'right', direction: 'passive' },
+    ],
+    footprint: {
+      name: 'SW_Toggle_SPST',
+      widthMm: 12.7,
+      heightMm: 6.8,
+      pads: makeHeaderPads(['1', '2'], 0, -2.54),
+    },
+  },
+
+  dip_switch_4: {
+    kind: 'dip_switch_4',
+    name: 'DIP Switch (4-Way)',
+    category: 'Input',
+    prefix: 'SW',
+    width: 4,
+    height: 6,
+    defaultProps: { sw1: false, sw2: false, sw3: false, sw4: false },
+    pins: [
+      { id: '1A', name: '1A', dx: 0, dy: 1, side: 'left', direction: 'passive' },
+      { id: '2A', name: '2A', dx: 0, dy: 2, side: 'left', direction: 'passive' },
+      { id: '3A', name: '3A', dx: 0, dy: 3, side: 'left', direction: 'passive' },
+      { id: '4A', name: '4A', dx: 0, dy: 4, side: 'left', direction: 'passive' },
+      { id: '1B', name: '1B', dx: 4, dy: 1, side: 'right', direction: 'passive' },
+      { id: '2B', name: '2B', dx: 4, dy: 2, side: 'right', direction: 'passive' },
+      { id: '3B', name: '3B', dx: 4, dy: 3, side: 'right', direction: 'passive' },
+      { id: '4B', name: '4B', dx: 4, dy: 4, side: 'right', direction: 'passive' },
+    ],
+    footprint: {
+      name: 'SW_DIP_4',
+      widthMm: 10.16,
+      heightMm: 10.16,
+      pads: [
+        ...makeHeaderPads(['1A', '2A', '3A', '4A'], -3.81, -3.81),
+        ...makeHeaderPads(['1B', '2B', '3B', '4B'], 3.81, -3.81),
+      ],
+    },
+  },
+
   ldr: {
     kind: 'ldr',
     name: 'Photoresistor (LDR)',
@@ -1277,6 +1353,27 @@ export const COMPONENT_LIBRARY: Record<ComponentKind, ComponentDef> = {
         ...makeHeaderPads(['GND', 'TRIG', 'OUT', 'RST'], -3.81, -3.81),
         ...makeHeaderPads(['VCC', 'DIS', 'THRS', 'CTRL'], 3.81, -3.81),
       ],
+    },
+  },
+
+  clock_gen: {
+    kind: 'clock_gen',
+    name: 'Square-Wave Timer / Clock (1Hz–1kHz)',
+    category: 'Semiconductor',
+    prefix: 'CLK',
+    width: 5,
+    height: 4,
+    defaultProps: { freqHz: 2, amplitudeV: 5 },
+    pins: [
+      { id: 'VCC', name: 'VCC', dx: 0, dy: 1, side: 'left', direction: 'power' },
+      { id: 'GND', name: 'GND', dx: 0, dy: 3, side: 'left', direction: 'ground' },
+      { id: 'OUT', name: 'OUT', dx: 5, dy: 2, side: 'right', direction: 'output' },
+    ],
+    footprint: {
+      name: 'Clock_Timer_3Pin',
+      widthMm: 10.0,
+      heightMm: 8.0,
+      pads: makeHeaderPads(['VCC', 'GND', 'OUT'], 0, -2.54),
     },
   },
 
