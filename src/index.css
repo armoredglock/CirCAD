@@ -28,18 +28,18 @@
 [data-theme='dark'] {
   color-scheme: dark;
   accent-color: #3794ff;
-  --bg-canvas: #14161b;
-  --bg-dock: #1a1d24;
-  --bg-header: #20242c;
-  --bg-toolbar: #242933;
-  --bg-hover: #2c323e;
-  --bg-active: #14365c;
-  --bg-input: #171a20;
-  --border: #2e3440;
-  --border-subtle: #252a34;
-  --text: #d0d7e2;
-  --text-bright: #f3f6fa;
-  --text-dim: #8b95a5;
+  --bg-canvas: #121316;
+  --bg-dock: #17181c;
+  --bg-header: #1d1f24;
+  --bg-toolbar: #23262c;
+  --bg-hover: #2b2f37;
+  --bg-active: #1a3352;
+  --bg-input: #141519;
+  --border: #2f333c;
+  --border-subtle: #252830;
+  --text: #d5d9e0;
+  --text-bright: #f4f6f9;
+  --text-dim: #8a919e;
   --accent: #3794ff;
   --accent-hover: #52a4ff;
   --text-active: #ffffff;
@@ -61,49 +61,37 @@
 [data-theme='dark'] .tok-num { color: #b5cea8; }
 [data-theme='dark'] .tok-fn { color: #dcdcaa; }
 [data-theme='dark'] .tok-const { color: #4fc1ff; }
-[data-theme='dark'] .adobe-tool-icon { color: #cccccc; }
-[data-theme='dark'] .adobe-tool-icon:hover { background: #2a2d2e; color: #ffffff; }
-[data-theme='dark'] .cad-tbtn { color: #cccccc; }
+[data-theme='dark'] .adobe-tool-icon { color: var(--text-dim); }
+[data-theme='dark'] .adobe-tool-icon:hover { background: var(--bg-hover); color: var(--text-bright); }
+[data-theme='dark'] .cad-tbtn { color: var(--text); }
 
 [data-theme='dark'] .cad-tbtn.active {
-  background: #1e3a5f;
-  border-color: #3b82f6;
-  color: #93c5fd;
-}
-
-[data-theme='dark'] .cad-tbtn.stop {
-  background: #3f1d24;
-  border-color: #7f1d1d;
-  color: #fca5a5;
-}
-
-[data-theme='dark'] .cad-tbtn.stop:hover:not(:disabled) {
-  background: #58242e;
-  border-color: #991b1b;
-  color: #fecaca;
+  background: var(--bg-active);
+  border-color: color-mix(in srgb, var(--accent) 48%, transparent);
+  color: var(--text-bright);
 }
 
 [data-theme='dark'] .fab-drawer,
 [data-theme='dark'] .cad-modal,
 [data-theme='dark'] .cad-menu-dropdown {
-  background: #20242c;
-  border-color: #303642;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  background: var(--bg-header);
+  border-color: var(--border);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.58);
 }
 
 [data-theme='dark'] .adobe-start-rail {
-  background: #1b1e25;
-  border-right-color: #2f3542;
+  background: var(--bg-header);
+  border-right-color: var(--border);
 }
 
 [data-theme='dark'] .adobe-home-section {
-  background: #20242c;
-  border-color: #2f3542;
+  background: var(--bg-header);
+  border-color: var(--border);
 }
 
 [data-theme='dark'] .cad-code-editor {
-  background: #14171c;
-  color: #e6edf3;
+  background: #121316;
+  color: #e3e6ec;
 }
 
 * {
@@ -814,13 +802,12 @@ textarea:focus-visible {
 .cad-modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(10, 14, 22, 0.48);
-  backdrop-filter: blur(4px);
+  background: rgba(8, 10, 14, 0.56);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 200;
-  animation: fadeIn 0.15s ease;
+  animation: fadeIn 0.12s ease;
 }
 
 .cad-modal {

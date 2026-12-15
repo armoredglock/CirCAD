@@ -2,9 +2,11 @@ import type { FirmwareLanguage, SchematicComponent } from '../types/eda';
 import type { DrivenPin } from './circuitSolver';
 
 export interface SketchStep {
-  op: 'write' | 'delay' | 'serial' | 'if_read';
+  op: 'write' | 'pwm' | 'delay' | 'serial' | 'if_read' | 'pin_mode';
   pin?: string;
   value?: boolean;
+  pwmValue?: number;
+  mode?: 'INPUT' | 'OUTPUT' | 'INPUT_PULLUP';
   ms?: number;
   text?: string;
   thenSteps?: SketchStep[];
@@ -157,10 +159,44 @@ void loop() {
   }
 }
 
-function normalizePinName(raw: string): string {
-  const s = raw.trim().replace(/^["']|["']$/g, '');
+function normalizePinName(raw: string, vars?: Map<string, string>): string {
+  let s = raw.trim().replace(/^["']|["']$/g, '');
+  if (vars && vars.has(s)) {
+    s = vars.get(s)!;
+  }
+  if (/^LED_BUILTIN$/i.test(s)) return '__LED_BUILTIN__';
   if (/^\d+$/.test(s)) return `D${s}`;
-  return s;
+  const gpioM = /^GPIO(\d+)$/i.exec(s);
+  if (gpioM) return `GPIO${gpioM[1]}`;
+  const gM = /^G(\d+)$/i.exec(s);
+  if (gM) return `IO${gM[1]}`;
+  return s.toUpperCase();
+}
+
+function resolvePinForBoard(pinToken: string, kind: SchematicComponent['kind']): string {
+  if (pinToken === '__LED_BUILTIN__') {
+    if (kind === 'esp32_devkit' || kind === 'esp32_s3') return 'IO2';
+    if (kind === 'esp32_c3') return 'IO8';
+    if (kind === 'esp32_cam') return 'GPIO4';
+    if (kind === 'rpi_pico' || kind === 'rpi_pico_w') return 'GP25';
+    if (kind === 'rpi_4' || kind === 'rpi_5') return 'GPIO17';
+    if (kind === 'stm32_bluepill' || kind === 'stm32_blackpill') return 'PC13';
+    if (kind === 'esp8266_nodemcu') return 'D4';
+    if (kind === 'attiny85') return 'PB0';
+    if (kind === 'bbc_microbit') return 'P0';
+    return 'D13';
+  }
+  // Map numeric/D-prefixed pins seamlessly for Tinkercad compatibility across boards
+  const dMatch = /^D(\d+)$/.exec(pinToken);
+  if (dMatch) {
+    const num = dMatch[1];
+    if (kind === 'esp32_devkit' || kind === 'esp32_s3' || kind === 'esp32_c3') return `IO${num}`;
+    if (kind === 'esp32_cam') return `GPIO${num}`;
+    if (kind === 'rpi_pico' || kind === 'rpi_pico_w') return `GP${num}`;
+    if (kind === 'rpi_4' || kind === 'rpi_5') return `GPIO${num}`;
+    if (kind === 'attiny85') return `PB${num}`;
+  }
+  return pinToken;
 }
 
 function extractBlock(src: string, fnName: string): string {
@@ -178,13 +214,27 @@ function extractBlock(src: string, fnName: string): string {
   return src.slice(start, i - 1);
 }
 
-function parseStatements(body: string): SketchStep[] {
-  const steps: SketchStep[] = [];
-  const cleaned = body.replace(/\/\/.*$/gm, '');
+function extractPinVariables(src: string): Map<string, string> {
+  const vars = new Map<string, string>();
+  const defRe = /#define\s+([a-zA-Z_]\w*)\s+([a-zA-Z0-9_]+)/g;
+  let m: RegExpExecArray | null;
+  while ((m = defRe.exec(src)) !== null) {
+    vars.set(m[1], m[2]);
+  }
+  const varRe = /(?:const\s+)?(?:int|uint8_t|byte|short|long)\s+([a-zA-Z_]\w*)\s*=\s*([a-zA-Z0-9_]+)\s*;/g;
+  while ((m = varRe.exec(src)) !== null) {
+    vars.set(m[1], m[2]);
+  }
+  return vars;
+}
 
-  // Support simple if (digitalRead(PIN) == HIGH/LOW) { ... } else { ... }
+function parseStatements(body: string, vars?: Map<string, string>): SketchStep[] {
+  const steps: SketchStep[] = [];
+  const cleaned = body.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+
+  // Support Tinkercad-style if (digitalRead(PIN) == HIGH/LOW) or if (digitalRead(PIN)) or if (!digitalRead(PIN))
   const ifRe =
-    /if\s*\(\s*digitalRead\s*\(\s*([^)]+)\s*\)\s*==\s*(HIGH|LOW|1|0)\s*\)\s*\{([^}]*)\}(?:\s*else\s*\{([^}]*)\})?/gi;
+    /if\s*\(\s*(!)?\s*digitalRead\s*\(\s*([^)]+)\s*\)(?:\s*==\s*(HIGH|LOW|1|0))?\s*\)\s*\{([^}]*)\}(?:\s*else\s*\{([^}]*)\})?/gi;
   let lastIdx = 0;
   let match: RegExpExecArray | null;
   const parseFlat = (chunk: string) => {
@@ -193,13 +243,42 @@ function parseStatements(body: string): SketchStep[] {
       .split(/;|\n/)
       .map((l) => l.trim())
       .filter(Boolean)) {
+      const pm = /^pinMode\s*\(\s*([^,]+)\s*,\s*(INPUT_PULLUP|INPUT|OUTPUT)\s*\)$/i.exec(line);
+      if (pm) {
+        out.push({
+          op: 'pin_mode',
+          pin: normalizePinName(pm[1], vars),
+          mode: pm[2].toUpperCase() as 'INPUT' | 'OUTPUT' | 'INPUT_PULLUP',
+        });
+        continue;
+      }
       const dw = /^digitalWrite\s*\(\s*([^,]+)\s*,\s*(HIGH|LOW|1|0|true|false)\s*\)$/i.exec(line);
       if (dw) {
         out.push({
           op: 'write',
-          pin: normalizePinName(dw[1]),
+          pin: normalizePinName(dw[1], vars),
           value: dw[2].toUpperCase() === 'HIGH' || dw[2] === '1' || dw[2].toLowerCase() === 'true',
         });
+        continue;
+      }
+      const aw = /^analogWrite\s*\(\s*([^,]+)\s*,\s*(\d+)\s*\)$/i.exec(line);
+      if (aw) {
+        const val = Math.max(0, Math.min(255, parseInt(aw[2], 10)));
+        out.push({
+          op: 'pwm',
+          pin: normalizePinName(aw[1], vars),
+          pwmValue: val,
+        });
+        continue;
+      }
+      const tn = /^tone\s*\(\s*([^,]+)\s*,\s*(\d+)/i.exec(line);
+      if (tn) {
+        out.push({ op: 'write', pin: normalizePinName(tn[1], vars), value: true });
+        continue;
+      }
+      const ntn = /^noTone\s*\(\s*([^)]+)\s*\)$/i.exec(line);
+      if (ntn) {
+        out.push({ op: 'write', pin: normalizePinName(ntn[1], vars), value: false });
         continue;
       }
       const dl = /^delay\s*\(\s*(\d+)\s*\)$/i.exec(line);
@@ -219,12 +298,16 @@ function parseStatements(body: string): SketchStep[] {
     if (match.index > lastIdx) {
       steps.push(...parseFlat(cleaned.slice(lastIdx, match.index)));
     }
+    const negated = Boolean(match[1]);
+    const expected = match[3]
+      ? match[3].toUpperCase() === 'HIGH' || match[3] === '1'
+      : !negated;
     steps.push({
       op: 'if_read',
-      pin: normalizePinName(match[1]),
-      value: match[2].toUpperCase() === 'HIGH' || match[2] === '1',
-      thenSteps: parseFlat(match[3]),
-      elseSteps: match[4] ? parseFlat(match[4]) : [],
+      pin: normalizePinName(match[2], vars),
+      value: expected,
+      thenSteps: parseFlat(match[4]),
+      elseSteps: match[5] ? parseFlat(match[5]) : [],
     });
     lastIdx = ifRe.lastIndex;
   }
@@ -339,9 +422,10 @@ export function compileSketch(code: string, language?: FirmwareLanguage): Compil
     errors.push('Missing void setup()/void loop() or int main() function.');
   }
 
+  const vars = extractPinVariables(code);
   return {
-    setupSteps: parseStatements(setupBody),
-    loopSteps: parseStatements(loopBody),
+    setupSteps: parseStatements(setupBody, vars),
+    loopSteps: parseStatements(loopBody, vars),
     errors,
   };
 }
@@ -352,6 +436,7 @@ export interface SketchRuntime {
   inSetup: boolean;
   waitMsRemaining: number;
   pinOutputs: Record<string, boolean>;
+  pinPwm?: Record<string, number>;
 }
 
 export function createSketchRuntime(code: string, language?: FirmwareLanguage): SketchRuntime {
@@ -412,16 +497,35 @@ export function stepSketchRuntime(
 
     const step = list[rt.pc++];
     if (step.op === 'write' && step.pin) {
-      rt.pinOutputs[step.pin] = Boolean(step.value);
+      const pId = resolvePinForBoard(step.pin, comp.kind);
+      rt.pinOutputs[pId] = Boolean(step.value);
+      if (rt.pinPwm) delete rt.pinPwm[pId];
+    } else if (step.op === 'pwm' && step.pin) {
+      const pId = resolvePinForBoard(step.pin, comp.kind);
+      const val = step.pwmValue ?? 0;
+      rt.pinOutputs[pId] = val > 0;
+      rt.pinPwm = rt.pinPwm ?? {};
+      rt.pinPwm[pId] = val;
+    } else if (step.op === 'pin_mode' && step.pin && step.mode === 'INPUT_PULLUP') {
+      const pId = resolvePinForBoard(step.pin, comp.kind);
+      if (!(pId in rt.pinOutputs)) rt.pinOutputs[pId] = true;
     } else if (step.op === 'serial' && step.text !== undefined) {
       onSerial?.(`[${comp.refDes} Serial] ${step.text}`);
     } else if (step.op === 'if_read' && step.pin) {
-      const v = inputPinVoltages?.[step.pin] ?? 0;
+      const pId = resolvePinForBoard(step.pin, comp.kind);
+      const v = inputPinVoltages?.[pId] ?? 0;
       const isHigh = v > 1.8;
       const branch = isHigh === Boolean(step.value) ? step.thenSteps : step.elseSteps;
       for (const bStep of branch ?? []) {
         if (bStep.op === 'write' && bStep.pin) {
-          rt.pinOutputs[bStep.pin] = Boolean(bStep.value);
+          const bpId = resolvePinForBoard(bStep.pin, comp.kind);
+          rt.pinOutputs[bpId] = Boolean(bStep.value);
+        } else if (bStep.op === 'pwm' && bStep.pin) {
+          const bpId = resolvePinForBoard(bStep.pin, comp.kind);
+          const val = bStep.pwmValue ?? 0;
+          rt.pinOutputs[bpId] = val > 0;
+          rt.pinPwm = rt.pinPwm ?? {};
+          rt.pinPwm[bpId] = val;
         } else if (bStep.op === 'serial' && bStep.text !== undefined) {
           onSerial?.(`[${comp.refDes} Serial] ${bStep.text}`);
         }
@@ -432,12 +536,16 @@ export function stepSketchRuntime(
     }
   }
 
-  const driven: DrivenPin[] = Object.entries(rt.pinOutputs).map(([pinId, high]) => ({
-    componentId: comp.id,
-    pinId,
-    voltage: high ? logicV : 0,
-    impedanceOhms: 35,
-  }));
+  const driven: DrivenPin[] = Object.entries(rt.pinOutputs).map(([pinId, high]) => {
+    const pwm = rt.pinPwm?.[pinId];
+    const voltage = pwm !== undefined ? (logicV * pwm) / 255 : high ? logicV : 0;
+    return {
+      componentId: comp.id,
+      pinId,
+      voltage,
+      impedanceOhms: 35,
+    };
+  });
 
   return { driven, pinStates: { ...rt.pinOutputs } };
 }

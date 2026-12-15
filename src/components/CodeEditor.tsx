@@ -6,7 +6,7 @@ interface CodeEditorProps {
 }
 
 const TOKEN_RE =
-  /(\/\/[^\n]*|"(?:\\.|[^"\\])*"|\b(?:void|int|long|float|double|bool|boolean|char|const|unsigned|if|else|for|while|return|switch|case|break)\b|\b(?:HIGH|LOW|OUTPUT|INPUT|INPUT_PULLUP|true|false)\b|\b(?:Serial|pinMode|digitalWrite|digitalRead|analogRead|analogWrite|delay|millis|lcd)\b|\b\d+(?:\.\d+)?\b)/g;
+  /(\/\/[^\n]*|"(?:\\.|[^"\\])*"|\b(?:void|int|long|float|double|bool|boolean|char|byte|uint8_t|const|unsigned|if|else|for|while|return|switch|case|break)\b|#define|\b(?:HIGH|LOW|OUTPUT|INPUT|INPUT_PULLUP|LED_BUILTIN|A0|A1|A2|A3|A4|A5|true|false)\b|\b(?:Serial|pinMode|digitalWrite|digitalRead|analogRead|analogWrite|tone|noTone|map|constrain|delay|millis|lcd)\b|\b\d+(?:\.\d+)?\b)/g;
 
 const KEYWORDS = new Set([
   'void',
@@ -17,6 +17,8 @@ const KEYWORDS = new Set([
   'bool',
   'boolean',
   'char',
+  'byte',
+  'uint8_t',
   'const',
   'unsigned',
   'if',
@@ -27,9 +29,25 @@ const KEYWORDS = new Set([
   'switch',
   'case',
   'break',
+  '#define',
 ]);
 
-const CONSTANTS = new Set(['HIGH', 'LOW', 'OUTPUT', 'INPUT', 'INPUT_PULLUP', 'true', 'false']);
+const CONSTANTS = new Set([
+  'HIGH',
+  'LOW',
+  'OUTPUT',
+  'INPUT',
+  'INPUT_PULLUP',
+  'LED_BUILTIN',
+  'A0',
+  'A1',
+  'A2',
+  'A3',
+  'A4',
+  'A5',
+  'true',
+  'false',
+]);
 const BUILTINS = new Set([
   'Serial',
   'pinMode',
@@ -37,10 +55,33 @@ const BUILTINS = new Set([
   'digitalRead',
   'analogRead',
   'analogWrite',
+  'tone',
+  'noTone',
+  'map',
+  'constrain',
   'delay',
   'millis',
   'lcd',
 ]);
+
+const QUICK_SNIPPETS: { label: string; code: string }[] = [
+  {
+    label: 'Blink',
+    code: 'digitalWrite(LED_BUILTIN, HIGH);\ndelay(500);\ndigitalWrite(LED_BUILTIN, LOW);\ndelay(500);',
+  },
+  {
+    label: 'Button Read',
+    code: 'if (digitalRead(2) == HIGH) {\n  digitalWrite(13, HIGH);\n} else {\n  digitalWrite(13, LOW);\n}',
+  },
+  {
+    label: 'PWM Write',
+    code: 'analogWrite(9, 128);\ndelay(300);',
+  },
+  {
+    label: 'Serial Log',
+    code: 'Serial.println("Hello CirCAD");',
+  },
+];
 
 function escapeHtml(text: string): string {
   return text
@@ -188,29 +229,76 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({ value, onChange }) => {
     }
   };
 
+  const insertSnippet = (snippet: string) => {
+    const ta = textareaRef.current;
+    if (!ta) {
+      onChange(`${value.trimEnd()}\n\n${snippet}\n`);
+      return;
+    }
+    const start = ta.selectionStart ?? value.length;
+    const end = ta.selectionEnd ?? value.length;
+    const next = value.slice(0, start) + snippet + value.slice(end);
+    onChange(next);
+    setSelectionAfterUpdate(start + snippet.length, start + snippet.length);
+  };
+
   return (
-    <div className="code-editor-container">
-      <div ref={gutterRef} className="code-gutter">
-        {Array.from({ length: lineCount }, (_, i) => (
-          <div key={i + 1}>{i + 1}</div>
+    <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
+          padding: '5px 8px',
+          borderBottom: '1px solid var(--border-subtle)',
+          background: 'var(--bg-dock)',
+          flexWrap: 'wrap',
+        }}
+      >
+        <span style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginRight: 2 }}>
+          Insert:
+        </span>
+        {QUICK_SNIPPETS.map((s) => (
+          <button
+            key={s.label}
+            type="button"
+            className="cad-tbtn"
+            style={{
+              height: 22,
+              padding: '0 7px',
+              fontSize: 'calc(11px * var(--ui-font-scale, 1))',
+              borderColor: 'var(--border)',
+            }}
+            onClick={() => insertSnippet(s.code)}
+            title={`Insert ${s.label} snippet at cursor`}
+          >
+            {s.label}
+          </button>
         ))}
       </div>
-      <div className="code-stage">
-        <pre
-          ref={preRef}
-          className="code-highlight-layer"
-          aria-hidden="true"
-          dangerouslySetInnerHTML={{ __html: highlightedHtml }}
-        />
-        <textarea
-          ref={textareaRef}
-          className="adobe-code-editor"
-          spellCheck={false}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          onKeyDown={handleKeyDown}
-          onScroll={syncScroll}
-        />
+      <div className="code-editor-container" style={{ flex: 1, minHeight: 0 }}>
+        <div ref={gutterRef} className="code-gutter">
+          {Array.from({ length: lineCount }, (_, i) => (
+            <div key={i + 1}>{i + 1}</div>
+          ))}
+        </div>
+        <div className="code-stage">
+          <pre
+            ref={preRef}
+            className="code-highlight-layer"
+            aria-hidden="true"
+            dangerouslySetInnerHTML={{ __html: highlightedHtml }}
+          />
+          <textarea
+            ref={textareaRef}
+            className="adobe-code-editor"
+            spellCheck={false}
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            onKeyDown={handleKeyDown}
+            onScroll={syncScroll}
+          />
+        </div>
       </div>
     </div>
   );
