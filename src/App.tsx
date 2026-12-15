@@ -209,6 +209,7 @@ const COMPONENT_GROUPS: Array<{ label: string; items: ComponentKind[] }> = [
       'ssr_relay',
       'servo',
       'dc_motor',
+      'esc_bldc',
       'stepper_motor',
       'solenoid',
       'vibration_motor',
