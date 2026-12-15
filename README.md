@@ -15,7 +15,11 @@
 </div>
 
 <p align="center">
-  <img src="docs/circad-ui.png" alt="CirCAD v2.0.0 — Precision CAD Studio" width="100%" />
+  <img src="docs/circad-workspace.png" alt="CirCAD v2.0.0 — Schematic & Simulation Workspace" width="100%" />
+</p>
+
+<p align="center">
+  <img src="docs/circad-ui.png" alt="CirCAD v2.0.0 — Home & Board Configurator" width="100%" />
 </p>
 
 ---
