@@ -61,6 +61,7 @@ import { SchematicCanvas, type SchematicTool } from './components/SchematicCanva
 import { StartPage } from './components/StartPage';
 import { ThemedSelect } from './components/ThemedSelect';
 import { solveCircuit, type DrivenPin, type TransientState } from './engine/circuitSolver';
+import { runCircuitDoctor } from './engine/circuitDoctor';
 import {
   AVR_FIRMWARE_PRESETS,
   createAvrInstance,
@@ -85,7 +86,7 @@ import {
   stepSketchRuntime,
   type SketchRuntime,
 } from './engine/sketchRunner';
-import { COMPONENT_LIBRARY, getRotatedSize } from './library/components';
+import { COMPONENT_LIBRARY, getPinWorldGridPos, getRotatedSize } from './library/components';
 import {
   createProjectFolder,
   exportGerbersToFolder,
@@ -743,6 +744,55 @@ export function App() {
         : [],
     [project, ratsnest]
   );
+
+  const safetyIssues = useMemo(
+    () => (project ? runCircuitDoctor(project.components, nets) : []),
+    [project, nets]
+  );
+
+  const handleAutoColorizeWires = useCallback(() => {
+    if (!project) return;
+    const pinPosToNet = new Map<string, string>();
+    for (const net of nets) {
+      for (const np of net.pins) {
+        const comp = project.components.find((c) => c.id === np.componentId);
+        if (comp) {
+          const pt = getPinWorldGridPos(comp, np.pinId);
+          if (pt) pinPosToNet.set(`${pt.x},${pt.y}`, net.name);
+        }
+      }
+    }
+
+    const pickColorForNet = (netName: string): string => {
+      const upper = netName.toUpperCase();
+      if (upper === 'GND' || upper.includes('GND')) return '#334155';
+      if (upper.includes('3V3') || upper.includes('3.3V')) return '#ea580c';
+      if (upper.includes('5V') || upper.includes('VCC') || upper.includes('VIN')) return '#dc2626';
+      if (/(TX|RX|SDA|SCL|SCK|MOSI|MISO|CS)/.test(upper)) return '#d97706';
+      if (/^A\d/.test(upper)) return '#7c3aed';
+      return '#2563eb';
+    };
+
+    updateProject((p) => ({
+      ...p,
+      wires: p.wires.map((w) => {
+        let matchedNet = w.name || '';
+        if (!matchedNet) {
+          for (const pt of w.points) {
+            const found = pinPosToNet.get(`${pt.x},${pt.y}`);
+            if (found) {
+              matchedNet = found;
+              break;
+            }
+          }
+        }
+        return {
+          ...w,
+          color: matchedNet ? pickColorForNet(matchedNet) : '#2563eb',
+        };
+      }),
+    }));
+  }, [project, nets]);
 
   const pushUndoSnapshot = useCallback(() => {
     const curr = projectRef.current;
@@ -2996,6 +3046,16 @@ export function App() {
                 }}
               >
                 <span>Align Selected Top</span>
+              </button>
+              <button
+                className="cad-menu-action"
+                disabled={!project || project.wires.length === 0}
+                onClick={() => {
+                  handleAutoColorizeWires();
+                  setOpenMenu(null);
+                }}
+              >
+                <span>Auto-Colorize Wires by Net</span>
               </button>
               <div className="cad-menu-sep" />
               <button
@@ -5601,9 +5661,48 @@ export function App() {
                   </div>
                 )}
 
+                {safetyIssues.length > 0 && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <div style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--amber)', display: 'flex', alignItems: 'center', gap: 5 }}>
+                      <AlertTriangle size={11} /> CIRCUIT SAFETY DOCTOR ({safetyIssues.length})
+                    </div>
+                    {safetyIssues.map((issue) => (
+                      <div
+                        key={issue.id}
+                        style={{
+                          fontSize: 'calc(11px * var(--ui-font-scale, 1))',
+                          padding: '6px 8px',
+                          borderRadius: 4,
+                          background: 'var(--bg-header)',
+                          border: `1px solid ${issue.severity === 'error' ? 'var(--red)' : issue.severity === 'warning' ? 'var(--amber)' : 'var(--border)'}`,
+                          color: 'var(--text)',
+                        }}
+                      >
+                        <div style={{ fontWeight: 600, color: issue.severity === 'error' ? 'var(--red)' : issue.severity === 'warning' ? 'var(--amber)' : 'var(--text-bright)' }}>
+                          {issue.title}
+                        </div>
+                        <div style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginTop: 2, lineHeight: 1.4 }}>
+                          {issue.detail}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <div style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-dim)', display: 'flex', alignItems: 'center', gap: 5 }}>
-                    <GitBranch size={11} /> ACTIVE NETS ({nets.length})
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-dim)', display: 'flex', alignItems: 'center', gap: 5 }}>
+                      <GitBranch size={11} /> ACTIVE NETS ({nets.length})
+                    </div>
+                    <button
+                      className="cad-tbtn"
+                      style={{ height: 22, padding: '0 7px', fontSize: 'calc(10.5px * var(--ui-font-scale, 1))' }}
+                      disabled={project.wires.length === 0}
+                      onClick={handleAutoColorizeWires}
+                      title="Color-code wires automatically (Red=5V, Slate=GND, Amber=Bus, Blue=GPIO)"
+                    >
+                      Auto-Color Wires
+                    </button>
                   </div>
                   {nets.length === 0 ? (
                     <div style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>
@@ -5679,6 +5778,26 @@ export function App() {
                     </div>
                   </div>
                 </div>
+
+                {(() => {
+                  const totalMw = Object.values(sim.componentPowerMw).reduce((a, b) => a + b, 0);
+                  const estMa = totalMw / 5.0;
+                  const fmtHrs = (mah: number) =>
+                    estMa > 0.1 ? `${(mah / estMa).toFixed(1)} hrs` : '—';
+                  return (
+                    <div style={{ padding: '7px 9px', borderRadius: 4, background: 'var(--bg-dock)', border: '1px solid var(--border-subtle)' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', fontWeight: 600, color: 'var(--text-bright)', marginBottom: 4 }}>
+                        <span>Battery Runtime Estimator</span>
+                        <span style={{ fontFamily: 'var(--mono)', color: 'var(--text-dim)' }}>{estMa.toFixed(1)} mA @ 5V</span>
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 4, fontSize: 'calc(10px * var(--ui-font-scale, 1))', fontFamily: 'var(--mono)' }}>
+                        <div>9V (500mAh): <strong>{fmtHrs(500)}</strong></div>
+                        <div>4×AA (2400): <strong>{fmtHrs(2400)}</strong></div>
+                        <div>18650 (2600): <strong>{fmtHrs(2600)}</strong></div>
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-dim)' }}>
