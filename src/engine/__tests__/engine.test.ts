@@ -213,4 +213,23 @@ describe('CircuitForge Core Engines', () => {
     expect(svg).toContain('<polyline');
     expect(svg.trim().endsWith('</svg>')).toBe(true);
   });
+
+  it('simulates Drone BLDC ESC 5V BEC output and PWM throttle RPM', () => {
+    const components: SchematicComponent[] = [
+      { id: 'vbat', refDes: 'BAT1', kind: 'vcc', x: 0, y: 0, rotation: 0, props: { voltage: 11.1 } },
+      { id: 'vsig', refDes: 'PWM1', kind: 'vcc', x: 0, y: 4, rotation: 0, props: { voltage: 4.5 } },
+      { id: 'g1', refDes: 'GND', kind: 'gnd', x: 0, y: 8, rotation: 0, props: {} },
+      { id: 'esc1', refDes: 'ESC1', kind: 'esc_bldc', x: 10, y: 0, rotation: 0, props: { maxAmps: 30, becVoltage: 5, kvRating: 2300 } },
+    ];
+    const nets = [
+      { name: 'VBAT', pins: [{ componentId: 'vbat', refDes: 'BAT1', pinId: 'VCC', pinName: 'VCC' }, { componentId: 'esc1', refDes: 'ESC1', pinId: 'VBAT', pinName: 'VBAT+' }] },
+      { name: 'GND', pins: [{ componentId: 'g1', refDes: 'GND', pinId: 'GND', pinName: 'GND' }, { componentId: 'esc1', refDes: 'ESC1', pinId: 'GND', pinName: 'GND' }] },
+      { name: 'SIG', pins: [{ componentId: 'vsig', refDes: 'PWM1', pinId: 'VCC', pinName: 'VCC' }, { componentId: 'esc1', refDes: 'ESC1', pinId: 'SIG', pinName: 'PWM' }] },
+      { name: 'BEC5V', pins: [{ componentId: 'esc1', refDes: 'ESC1', pinId: 'BEC', pinName: '5V_BEC' }] },
+    ];
+    const solved = solveCircuit(components, nets, []);
+    expect(solved.pinVoltages['esc1:BEC']).toBeCloseTo(5.0, 1);
+    expect(solved.motorSpeed['esc1']).toBeGreaterThan(10000);
+    expect(solved.pinVoltages['esc1:A']).toBeGreaterThan(10.0);
+  });
 });

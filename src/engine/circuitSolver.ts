@@ -136,6 +136,12 @@ export function solveCircuit(
       const v = Number(comp.props.voltage ?? 9.0);
       if (neg >= 0) sources.push({ netIdx: neg, voltage: 0, rOhms: 0.05 });
       if (pos >= 0) sources.push({ netIdx: pos, voltage: v, rOhms: 0.5 });
+    } else if (comp.kind === 'esc_bldc') {
+      const vbat = getNet(comp.id, 'VBAT');
+      const bec = getNet(comp.id, 'BEC');
+      if (vbat >= 0 && bec >= 0) {
+        sources.push({ netIdx: bec, voltage: Number(comp.props.becVoltage ?? 5.0), rOhms: 10 });
+      }
     } else if (
       comp.kind === 'arduino_uno' ||
       comp.kind === 'arduino_nano' ||
@@ -685,6 +691,9 @@ export function solveCircuit(
         stampResistor(getNet(comp.id, '+'), getNet(comp.id, '-'), 150);
       } else if (comp.kind === 'dc_motor') {
         stampResistor(getNet(comp.id, '+'), getNet(comp.id, '-'), 24);
+      } else if (comp.kind === 'esc_bldc') {
+        stampResistor(getNet(comp.id, 'VBAT'), getNet(comp.id, 'GND'), 120);
+        stampResistor(getNet(comp.id, 'SIG'), getNet(comp.id, 'GND'), 10000);
       } else if (comp.kind === 'solenoid') {
         stampResistor(getNet(comp.id, '+'), getNet(comp.id, '-'), 18);
       } else if (comp.kind === 'fan_dc') {
@@ -846,6 +855,24 @@ export function solveCircuit(
       componentCurrentsMa[comp.id] = Number(iMa.toFixed(2));
       componentPowerMw[comp.id] = Number(Math.abs(diff * iMa).toFixed(2));
       motorSpeed[comp.id] = Math.abs(diff) > 0.5 ? Math.max(-1, Math.min(1, diff / 5.0)) : 0;
+    } else if (comp.kind === 'esc_bldc') {
+      const vbat = getNet(comp.id, 'VBAT') >= 0 ? voltages[getNet(comp.id, 'VBAT')] : 0;
+      const vgnd = getNet(comp.id, 'GND') >= 0 ? voltages[getNet(comp.id, 'GND')] : 0;
+      const vsig = getNet(comp.id, 'SIG') >= 0 ? voltages[getNet(comp.id, 'SIG')] : 0;
+      const vSupply = vbat - vgnd;
+      const sigDiff = vsig - vgnd;
+      const armed = vSupply >= 5.5;
+      const throttle = armed && sigDiff > 0.4 ? Math.max(0, Math.min(1, (sigDiff - 0.4) / 4.1)) : 0;
+      const kv = Number(comp.props.kvRating ?? 2300);
+      const rpm = Math.round(throttle * vSupply * kv * 0.65);
+      const iMa = armed ? 45 + throttle * 1800 : 0;
+      componentCurrentsMa[comp.id] = Number(iMa.toFixed(1));
+      componentPowerMw[comp.id] = Number(Math.abs(vSupply * iMa).toFixed(1));
+      motorSpeed[comp.id] = rpm;
+      const phaseV = Number((vSupply * throttle).toFixed(2));
+      pinVoltages[`${comp.id}:A`] = phaseV;
+      pinVoltages[`${comp.id}:B`] = phaseV;
+      pinVoltages[`${comp.id}:C`] = phaseV;
     } else if (comp.kind === 'fuse') {
       const v1 = getNet(comp.id, '1') >= 0 ? voltages[getNet(comp.id, '1')] : 0;
       const v2 = getNet(comp.id, '2') >= 0 ? voltages[getNet(comp.id, '2')] : 0;

@@ -611,6 +611,77 @@ export function drawRealisticComponent(
     return true;
   }
 
+  if (comp.kind === 'esc_bldc') {
+    const rpm = comp.id ? sim.motorSpeed[comp.id] ?? 0 : 0;
+    const powered = comp.id ? (sim.componentCurrentsMa?.[comp.id] ?? 0) > 10 : false;
+    // Heatshrink sleeve body
+    ctx.fillStyle = '#181c24';
+    ctx.strokeStyle = rpm > 0 ? '#0ea5e9' : '#475569';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(px + 8, py + 5, pw - 16, ph - 10, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Ribbed aluminum heatsink plate
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(px + 20, py + 12, pw - 40, ph - 24);
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 0.8;
+    for (let rx = px + 26; rx < px + pw - 24; rx += 8) {
+      ctx.beginPath();
+      ctx.moveTo(rx, py + 13);
+      ctx.lineTo(rx, py + ph - 13);
+      ctx.stroke();
+    }
+
+    // Left heavy power leads (VBAT+ red, GND black) & PWM/BEC leads
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.moveTo(px, py + 20);
+    ctx.lineTo(px + 10, py + 20);
+    ctx.stroke();
+    ctx.strokeStyle = '#0f172a';
+    ctx.beginPath();
+    ctx.moveTo(px, py + 40);
+    ctx.lineTo(px + 10, py + 40);
+    ctx.stroke();
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = '#eab308';
+    ctx.beginPath();
+    ctx.moveTo(px, py + 60);
+    ctx.lineTo(px + 10, py + 60);
+    ctx.stroke();
+    ctx.strokeStyle = '#f97316';
+    ctx.beginPath();
+    ctx.moveTo(px, py + 80);
+    ctx.lineTo(px + 10, py + 80);
+    ctx.stroke();
+
+    // Right 3-phase motor pads (A, B, C)
+    for (const dy of [20, 40, 80]) {
+      ctx.fillStyle = '#eab308';
+      ctx.fillRect(px + pw - 12, py + dy - 4, 12, 8);
+    }
+
+    // Status LED
+    ctx.fillStyle = rpm > 0 ? '#38bdf8' : powered ? '#22c55e' : '#334155';
+    ctx.beginPath();
+    ctx.arc(px + pw - 20, py + 12, 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Silkscreen label
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 10px "JetBrains Mono", Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('BLDC ESC 30A', cx, py + 24);
+    ctx.fillStyle = rpm > 0 ? '#38bdf8' : '#94a3b8';
+    ctx.font = '600 9.5px "JetBrains Mono", Consolas, monospace';
+    ctx.fillText(rpm > 0 ? `${rpm} RPM` : 'BEC 5V · DSHOT/PWM', cx, py + ph - 14);
+    return true;
+  }
+
   if (comp.kind === 'ultrasonic') {
     // Blue HC-SR04 PCB
     ctx.fillStyle = '#1d4ed8';

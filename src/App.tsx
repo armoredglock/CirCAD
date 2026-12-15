@@ -335,6 +335,7 @@ const COMPONENT_ALIASES: Partial<Record<ComponentKind, string>> = {
   pump_water: 'submersible liquid dc water pump',
   mosfet_module: 'irf520 power switch driver pwm',
   l298n_driver: 'dual h-bridge dc stepper motor driver',
+  esc_bldc: 'esc bldc brushless drone motor controller pwm bec 30a quadcopter',
 };
 
 function getPlacementHint(kind: ComponentKind): string {
@@ -2627,7 +2628,7 @@ export function App() {
             />
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 'calc(16px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-bright)' }}>
-                CirCAD v2.0.0
+                CirCAD v2.0.1
               </div>
               <div style={{ fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginTop: 2 }}>
                 Schematic Capture, Multi-MCU Simulation &amp; Dual-Layer PCB Studio

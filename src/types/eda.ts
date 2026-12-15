@@ -62,6 +62,7 @@ export type ComponentKind =
   | 'buzzer'
   | 'servo'
   | 'dc_motor'
+  | 'esc_bldc'
   | 'stepper_motor'
   | 'seven_seg'
   | 'lcd_16x2'

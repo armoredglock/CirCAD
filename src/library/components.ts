@@ -2945,6 +2945,31 @@ export const COMPONENT_LIBRARY: Record<ComponentKind, ComponentDef> = {
     ],
     footprint: { name: 'L298N_Module', widthMm: 43, heightMm: 43, pads: makeHeaderPads(['12V', 'GND', '5V', 'IN1', 'IN2', 'OUT1', 'OUT2'], 0, -2.54) },
   },
+
+  esc_bldc: {
+    kind: 'esc_bldc',
+    name: 'Drone BLDC ESC (30A)',
+    category: 'Output',
+    prefix: 'ESC',
+    width: 7,
+    height: 5,
+    defaultProps: { maxAmps: 30, becVoltage: 5, kvRating: 2300 },
+    pins: [
+      { id: 'VBAT', name: 'VBAT+', dx: 0, dy: 1, side: 'left', direction: 'power' },
+      { id: 'GND', name: 'GND', dx: 0, dy: 2, side: 'left', direction: 'ground' },
+      { id: 'SIG', name: 'PWM', dx: 0, dy: 3, side: 'left', direction: 'input' },
+      { id: 'BEC', name: '5V_BEC', dx: 0, dy: 4, side: 'left', direction: 'output' },
+      { id: 'A', name: 'PH_A', dx: 7, dy: 1, side: 'right', direction: 'output' },
+      { id: 'B', name: 'PH_B', dx: 7, dy: 2, side: 'right', direction: 'output' },
+      { id: 'C', name: 'PH_C', dx: 7, dy: 4, side: 'right', direction: 'output' },
+    ],
+    footprint: {
+      name: 'Drone_ESC_30A',
+      widthMm: 36,
+      heightMm: 18,
+      pads: makeHeaderPads(['VBAT', 'GND', 'SIG', 'BEC', 'A', 'B', 'C'], 0, -2.54),
+    },
+  },
 };
 
 export function rotateLocalPoint(
