@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createArduinoStarterProject } from '../../library/templates';
+import { exportSchematicSvg } from '../cadExporters';
+import { runCircuitDoctor } from '../circuitDoctor';
 import { solveCircuit } from '../circuitSolver';
 import { createAvrInstance, stepAvrInstance } from '../mcuSimulator';
 import { extractNetlist } from '../netlist';
@@ -179,5 +181,36 @@ describe('CircuitForge Core Engines', () => {
 
     const step2 = solveCircuit(components, nets, [], step1.nextTransientState, 0.04);
     expect(step2.componentCurrentsMa['r1']).toBeLessThan(0.01);
+  });
+
+  it('flags MCU GPIO pin over-current in Circuit Doctor when load exceeds pin rating', () => {
+    const components: SchematicComponent[] = [
+      { id: 'u1', refDes: 'U1', kind: 'arduino_uno', x: 0, y: 0, rotation: 0, props: {} },
+      { id: 'r1', refDes: 'R1', kind: 'resistor', x: 20, y: 0, rotation: 0, props: { resistanceOhms: 50 } },
+    ];
+    const nets = [
+      {
+        name: 'D13',
+        pins: [
+          { componentId: 'u1', refDes: 'U1', pinId: 'D13', pinName: '13' },
+          { componentId: 'r1', refDes: 'R1', pinId: '1', pinName: '1' },
+        ],
+      },
+    ];
+    const staticIssues = runCircuitDoctor(components, nets);
+    expect(staticIssues.some((i) => i.id === 'gpio-rlow-u1-D13')).toBe(true);
+
+    const liveIssues = runCircuitDoctor(components, nets, { r1: 35.5 });
+    expect(liveIssues.some((i) => i.id === 'gpio-oc-live-u1-D13' && i.title.includes('35.5 mA'))).toBe(true);
+  });
+
+  it('exports a valid vector SVG schematic with project title, components, and wires', () => {
+    const proj = createArduinoStarterProject();
+    const nets = extractNetlist(proj.components, proj.wires);
+    const svg = exportSchematicSvg(proj, nets, 'dark');
+    expect(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg"')).toBe(true);
+    expect(svg).toContain('Arduino Uno — Blink &amp; Button');
+    expect(svg).toContain('<polyline');
+    expect(svg.trim().endsWith('</svg>')).toBe(true);
   });
 });

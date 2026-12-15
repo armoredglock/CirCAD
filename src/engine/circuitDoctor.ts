@@ -42,7 +42,8 @@ const THREE_THREE_VOLT_MCUS = new Set([
 
 export function runCircuitDoctor(
   components: SchematicComponent[],
-  nets: Net[]
+  nets: Net[],
+  componentCurrentsMa?: Record<string, number>
 ): SafetyIssue[] {
   const issues: SafetyIssue[] = [];
   const compMap = new Map(components.map((c) => [c.id, c]));
@@ -139,6 +140,86 @@ export function runCircuitDoctor(
         title: `${comp.refDes} GND pin is unconnected`,
         detail: `Connect a GND pin on ${comp.refDes} to your circuit ground reference for accurate simulation.`,
       });
+    }
+  }
+
+  // Check MCU GPIO pin over-current risks (static & live simulation)
+  for (const comp of components) {
+    const def = COMPONENT_LIBRARY[comp.kind];
+    if (!def || def.category !== 'MCU') continue;
+    const is5V = FIVE_VOLT_MCUS.has(comp.kind);
+    const is33V = THREE_THREE_VOLT_MCUS.has(comp.kind);
+    if (!is5V && !is33V) continue;
+
+    const vIo = is5V ? 5.0 : 3.3;
+    const maxPinMa = is5V ? 20 : 12;
+
+    for (const pinDef of def.pins) {
+      if (pinDef.direction !== 'io') continue;
+      const net = pinToNet.get(`${comp.id}:${pinDef.id}`);
+      if (!net) continue;
+
+      let directRailShort = false;
+      let directMotorOrRelay = false;
+      let minResistorOhms: number | null = null;
+      let liveLoadMa = 0;
+
+      for (const np of net.pins) {
+        if (np.componentId === comp.id) continue;
+        const other = compMap.get(np.componentId);
+        if (!other) continue;
+        const otherDef = COMPONENT_LIBRARY[other.kind];
+        const otherPin = otherDef?.pins.find((p) => p.id === np.pinId);
+        if (otherPin && (otherPin.direction === 'power' || otherPin.direction === 'ground' || other.kind === 'gnd')) {
+          directRailShort = true;
+        }
+        if (other.kind === 'resistor') {
+          const r = Math.max(1, Number(other.props.resistanceOhms ?? 220));
+          minResistorOhms = minResistorOhms === null ? r : Math.min(minResistorOhms, r);
+        }
+        if (other.kind === 'dc_motor' || other.kind === 'relay' || other.kind === 'solenoid') {
+          directMotorOrRelay = true;
+        }
+        const cur = componentCurrentsMa?.[other.id] ?? 0;
+        if (cur > liveLoadMa) liveLoadMa = cur;
+      }
+
+      if (directRailShort) {
+        issues.push({
+          id: `gpio-short-${comp.id}-${pinDef.id}`,
+          severity: 'error',
+          title: `GPIO Short Risk: ${comp.refDes}.${pinDef.name}`,
+          detail: `GPIO pin ${pinDef.name} is wired directly to a power/GND rail. Driving it HIGH/LOW can damage the ${maxPinMa} mA pin driver.`,
+          netName: net.name,
+        });
+      } else if (liveLoadMa > maxPinMa) {
+        issues.push({
+          id: `gpio-oc-live-${comp.id}-${pinDef.id}`,
+          severity: 'warning',
+          title: `GPIO Over-Current: ${comp.refDes}.${pinDef.name} (${liveLoadMa.toFixed(1)} mA)`,
+          detail: `Measured load (${liveLoadMa.toFixed(1)} mA) exceeds ${comp.refDes}'s ${maxPinMa} mA per-pin safe limit. Increase series resistance or use a transistor/MOSFET driver.`,
+          netName: net.name,
+        });
+      } else if (directMotorOrRelay) {
+        issues.push({
+          id: `gpio-inductive-${comp.id}-${pinDef.id}`,
+          severity: 'warning',
+          title: `High-Current Load on ${comp.refDes}.${pinDef.name}`,
+          detail: `Motors, relays, and solenoids exceed ${maxPinMa} mA GPIO limits. Drive them through an NPN transistor, MOSFET, or relay module.`,
+          netName: net.name,
+        });
+      } else if (minResistorOhms !== null) {
+        const estMa = (vIo / minResistorOhms) * 1000;
+        if (estMa > maxPinMa) {
+          issues.push({
+            id: `gpio-rlow-${comp.id}-${pinDef.id}`,
+            severity: 'warning',
+            title: `GPIO Current Warning: ${comp.refDes}.${pinDef.name} (~${estMa.toFixed(0)} mA)`,
+            detail: `A ${minResistorOhms}Ω load at ${vIo}V can draw ~${estMa.toFixed(0)} mA, exceeding the ${maxPinMa} mA safe GPIO limit.`,
+            netName: net.name,
+          });
+        }
+      }
     }
   }
 

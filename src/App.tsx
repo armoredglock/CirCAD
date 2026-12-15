@@ -65,7 +65,7 @@ import { StartPage } from './components/StartPage';
 import { ThemedSelect } from './components/ThemedSelect';
 import { solveCircuit, type DrivenPin, type TransientState } from './engine/circuitSolver';
 import { runCircuitDoctor } from './engine/circuitDoctor';
-import { exportKicadSchematic, exportSpiceNetlist } from './engine/cadExporters';
+import { exportKicadSchematic, exportSchematicSvg, exportSpiceNetlist } from './engine/cadExporters';
 import { analyzeCodeToSchematicSync } from './engine/pinSync';
 import {
   AVR_FIRMWARE_PRESETS,
@@ -775,8 +775,8 @@ export function App() {
   );
 
   const safetyIssues = useMemo(
-    () => (project ? runCircuitDoctor(project.components, nets) : []),
-    [project, nets]
+    () => (project ? runCircuitDoctor(project.components, nets, sim.componentCurrentsMa) : []),
+    [project, nets, sim.componentCurrentsMa]
   );
 
   const handleAutoColorizeWires = useCallback(() => {
@@ -7650,6 +7650,25 @@ export function App() {
                 >
                   Export KiCad (.kicad_sch)
                 </button>
+                <button
+                  className="cad-btn-secondary"
+                  style={{ height: 34 }}
+                  onClick={() => {
+                    const svg = exportSchematicSvg(project, nets, theme);
+                    const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `${project.name.replace(/\s+/g, '_')}.svg`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    setExportModalOpen(false);
+                    setStatusNotice('Exported Vector Schematic (.svg)');
+                    window.setTimeout(() => setStatusNotice(null), 2200);
+                  }}
+                >
+                  Export Vector SVG (.svg)
+                </button>
               </div>
             </div>
           </div>
@@ -7667,7 +7686,7 @@ export function App() {
           { label: 'Auto-Place Parts on Breadboard', hint: 'Schematic', run: handleAutoLayoutBreadboard },
           { label: 'Open User Guide & Feature Reference', hint: 'Help', run: () => setGuideOpen(true) },
           { label: 'Open Bench Multimeter (V / mA / Ω)', hint: 'Instrument', run: () => setMeterOpen(true) },
-          { label: 'Export Project (PDF / Gerber / SPICE / KiCad)', hint: 'Export', run: () => setExportModalOpen(true) },
+          { label: 'Export Project (PDF / Gerber / SPICE / KiCad / SVG)', hint: 'Export', run: () => setExportModalOpen(true) },
           { label: 'Save Project', hint: 'Ctrl+S', run: () => void handleSaveProject() },
           { label: theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode', hint: 'Theme', run: () => setTheme((t) => (t === 'dark' ? 'light' : 'dark')) },
           { label: 'Open Preferences & Settings', hint: 'Settings', run: () => setSettingsOpen(true) },

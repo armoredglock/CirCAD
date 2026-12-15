@@ -1,4 +1,4 @@
-import { COMPONENT_LIBRARY } from '../library/components';
+import { COMPONENT_LIBRARY, getPinWorldGridPos, getRotatedSize } from '../library/components';
 import type { CircuitProject, Net } from '../types/eda';
 
 function spiceNode(
@@ -106,4 +106,191 @@ export function exportKicadSchematic(project: CircuitProject): string {
 
   lines.push(`)`);
   return lines.join('\n');
+}
+
+function xmlEscape(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+export function exportSchematicSvg(
+  project: CircuitProject,
+  nets: Net[],
+  theme: 'dark' | 'light' = 'light'
+): string {
+  const GRID = 20;
+  const PAD = 60;
+  const TITLE_H = 44;
+  const isDark = theme === 'dark';
+
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+
+  for (const c of project.components) {
+    const def = COMPONENT_LIBRARY[c.kind];
+    if (!def) continue;
+    const sz = getRotatedSize(def.width, def.height, c.rotation);
+    minX = Math.min(minX, c.x * GRID);
+    minY = Math.min(minY, c.y * GRID);
+    maxX = Math.max(maxX, (c.x + sz.width) * GRID);
+    maxY = Math.max(maxY, (c.y + sz.height) * GRID);
+  }
+  for (const w of project.wires) {
+    for (const pt of w.points) {
+      minX = Math.min(minX, pt.x * GRID);
+      minY = Math.min(minY, pt.y * GRID);
+      maxX = Math.max(maxX, pt.x * GRID);
+      maxY = Math.max(maxY, pt.y * GRID);
+    }
+  }
+
+  if (!Number.isFinite(minX)) {
+    minX = 0;
+    minY = 0;
+    maxX = 640;
+    maxY = 400;
+  }
+
+  const contentW = Math.max(480, maxX - minX);
+  const contentH = Math.max(300, maxY - minY);
+  const width = Math.ceil(contentW + PAD * 2);
+  const height = Math.ceil(contentH + PAD * 2 + TITLE_H);
+  const ox = PAD - minX;
+  const oy = PAD - minY;
+
+  const bg = isDark ? '#11141a' : '#ffffff';
+  const gridCol = isDark ? '#1e232d' : '#eef2f6';
+  const borderCol = isDark ? '#2d3544' : '#cbd5e1';
+  const textCol = isDark ? '#e2e8f0' : '#0f172a';
+  const dimCol = isDark ? '#94a3b8' : '#475569';
+  const defaultWire = isDark ? '#38bdf8' : '#0284c7';
+
+  const out: string[] = [
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">`,
+    `  <rect x="0" y="0" width="${width}" height="${height}" fill="${bg}" />`,
+    `  <defs>`,
+    `    <pattern id="circad-grid" width="${GRID}" height="${GRID}" patternUnits="userSpaceOnUse">`,
+    `      <path d="M ${GRID} 0 L 0 0 0 ${GRID}" fill="none" stroke="${gridCol}" stroke-width="1" />`,
+    `    </pattern>`,
+    `  </defs>`,
+    `  <rect x="8" y="8" width="${width - 16}" height="${height - 16}" fill="url(#circad-grid)" stroke="${borderCol}" stroke-width="1.5" />`,
+    `  <g transform="translate(${ox.toFixed(1)}, ${oy.toFixed(1)})">`,
+  ];
+
+  const isBB = (kind: string) =>
+    kind === 'breadboard' || kind === 'breadboard_half' || kind === 'breadboard_mini';
+
+  const drawComp = (c: CircuitProject['components'][number]) => {
+    const def = COMPONENT_LIBRARY[c.kind];
+    if (!def) return;
+    const sz = getRotatedSize(def.width, def.height, c.rotation);
+    const x = c.x * GRID;
+    const y = c.y * GRID;
+    const w = sz.width * GRID;
+    const h = sz.height * GRID;
+
+    let fill = isDark ? '#1b2230' : '#f8fafc';
+    let stroke = isDark ? '#475569' : '#64748b';
+    if (isBB(c.kind)) {
+      fill = isDark ? '#e2e8f0' : '#f1f5f9';
+      stroke = '#94a3b8';
+    } else if (def.category === 'MCU') {
+      fill = c.kind.startsWith('esp')
+        ? '#1f2937'
+        : c.kind.startsWith('rpi')
+        ? '#14532d'
+        : '#0f4c5c';
+      stroke = '#38bdf8';
+    } else if (c.kind === 'resistor') {
+      fill = '#d6b685';
+      stroke = '#92400e';
+    } else if (c.kind === 'led') {
+      const ledColor = String(c.props.color ?? 'red');
+      fill = ledColor === 'green' ? '#16a34a' : ledColor === 'blue' ? '#2563eb' : ledColor === 'yellow' ? '#eab308' : '#dc2626';
+      stroke = '#f8fafc';
+    }
+
+    if (c.kind === 'led') {
+      const cx = x + w / 2;
+      const cy = y + h / 2;
+      const r = Math.min(w, h) * 0.34;
+      out.push(`    <circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="1.5" />`);
+    } else {
+      out.push(
+        `    <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${fill}" stroke="${stroke}" stroke-width="1.5" />`
+      );
+    }
+
+    const refFill = isBB(c.kind) ? '#1e293b' : textCol;
+    out.push(
+      `    <text x="${x + w / 2}" y="${y - 5}" text-anchor="middle" font-family="Consolas, monospace" font-size="11" font-weight="700" fill="${textCol}">${xmlEscape(c.refDes)}</text>`
+    );
+
+    const subtitle =
+      c.kind === 'resistor'
+        ? `${c.props.resistanceOhms ?? 220}Ω`
+        : c.kind === 'capacitor'
+        ? `${c.props.capacitanceUf ?? 100}µF`
+        : def.category === 'MCU'
+        ? def.name
+        : '';
+    if (subtitle) {
+      out.push(
+        `    <text x="${x + w / 2}" y="${y + h / 2 + 4}" text-anchor="middle" font-family="Consolas, monospace" font-size="10" fill="${isBB(c.kind) || c.kind === 'resistor' ? '#1e293b' : '#cbd5e1'}">${xmlEscape(subtitle)}</text>`
+      );
+    }
+
+    for (const p of def.pins) {
+      const pos = getPinWorldGridPos(c, p.id);
+      if (!pos) continue;
+      const px = pos.x * GRID;
+      const py = pos.y * GRID;
+      out.push(`    <circle cx="${px}" cy="${py}" r="3.5" fill="#eab308" stroke="#1e293b" stroke-width="1" />`);
+      if (def.category === 'MCU') {
+        out.push(
+          `    <text x="${px}" y="${py - 6}" text-anchor="middle" font-family="Consolas, monospace" font-size="8" fill="${refFill}">${xmlEscape(p.name)}</text>`
+        );
+      }
+    }
+  };
+
+  for (const c of project.components) {
+    if (isBB(c.kind)) drawComp(c);
+  }
+  for (const c of project.components) {
+    if (!isBB(c.kind)) drawComp(c);
+  }
+
+  for (const w of project.wires) {
+    if (w.points.length < 2) continue;
+    const ptsAttr = w.points.map((p) => `${p.x * GRID},${p.y * GRID}`).join(' ');
+    const stroke = w.color || defaultWire;
+    out.push(
+      `    <polyline points="${ptsAttr}" fill="none" stroke="${xmlEscape(stroke)}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />`
+    );
+    const first = w.points[0];
+    const last = w.points[w.points.length - 1];
+    out.push(`    <circle cx="${first.x * GRID}" cy="${first.y * GRID}" r="2.8" fill="${xmlEscape(stroke)}" />`);
+    out.push(`    <circle cx="${last.x * GRID}" cy="${last.y * GRID}" r="2.8" fill="${xmlEscape(stroke)}" />`);
+  }
+
+  out.push(`  </g>`);
+
+  // IEEE-style footer title block
+  const tbY = height - TITLE_H - 8;
+  out.push(
+    `  <rect x="8" y="${tbY}" width="${width - 16}" height="${TITLE_H}" fill="${isDark ? '#161b22' : '#f8fafc'}" stroke="${borderCol}" stroke-width="1.2" />`,
+    `  <text x="20" y="${tbY + 20}" font-family="Segoe UI, sans-serif" font-size="13" font-weight="700" fill="${textCol}">${xmlEscape(project.name)}</text>`,
+    `  <text x="20" y="${tbY + 35}" font-family="Consolas, monospace" font-size="10" fill="${dimCol}">CirCAD Vector Schematic · ${project.components.length} Components · ${nets.length} Nets</text>`,
+    `  <text x="${width - 20}" y="${tbY + 27}" text-anchor="end" font-family="Consolas, monospace" font-size="10" fill="${dimCol}">${new Date().toISOString().slice(0, 10)}</text>`,
+    `</svg>`
+  );
+
+  return out.join('\n');
 }
