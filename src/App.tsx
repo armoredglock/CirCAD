@@ -7400,38 +7400,20 @@ export function App() {
         <div className="cad-modal-backdrop" onClick={() => setLeaveConfirmAction(null)}>
           <div
             className="cad-modal"
-            style={{ width: 440, maxWidth: '92vw' }}
+            style={{ width: 420, maxWidth: '92vw' }}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="cad-modal-header" style={{ padding: '12px 16px' }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                <span
-                  style={{
-                    width: 24,
-                    height: 24,
-                    borderRadius: 6,
-                    background: 'rgba(245, 158, 11, 0.16)',
-                    color: '#f59e0b',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <AlertTriangle size={14} />
-                </span>
-                <span>
-                  {sim.running && dirty
-                    ? 'Simulation Running & Unsaved Changes'
-                    : sim.running
-                    ? 'Simulation Is Currently Running'
-                    : dirty
-                    ? 'Unsaved Design Changes'
-                    : 'Save Project Before Leaving?'}
-                </span>
+            <div className="cad-modal-header">
+              <span>
+                {dirty
+                  ? `Save changes to ${project?.name ?? 'project'}?`
+                  : sim.running
+                  ? 'Stop simulation?'
+                  : 'Leave project?'}
               </span>
               <button
                 className="cad-tbtn"
-                style={{ height: 24, padding: '0 6px' }}
+                style={{ height: 22, padding: '0 6px' }}
                 onClick={() => setLeaveConfirmAction(null)}
                 title="Cancel"
               >
@@ -7439,75 +7421,44 @@ export function App() {
               </button>
             </div>
             <div className="cad-modal-body" style={{ padding: '16px', gap: 14 }}>
-              <div
-                style={{
-                  padding: '10px 12px',
-                  borderRadius: 6,
-                  background: 'var(--bg-dock)',
-                  border: '1px solid var(--border-subtle)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 10,
-                }}
-              >
-                <div>
-                  <div style={{ fontSize: 'calc(12.5px * var(--ui-font-scale, 1))', fontWeight: 600, color: 'var(--text-bright)' }}>
-                    {project?.name ?? 'Untitled Project'}
-                  </div>
-                  <div style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginTop: 2 }}>
-                    {dirty ? 'Modified since last save' : 'All changes saved'}
-                    {sim.running ? ' · Active simulation will stop' : ''}
-                  </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <div style={{ fontSize: 'calc(13px * var(--ui-font-scale, 1))', color: 'var(--text-bright)', lineHeight: 1.45 }}>
+                  {dirty
+                    ? `Do you want to save the changes to "${project?.name ?? 'Untitled Project'}" before ${
+                        leaveConfirmAction === 'app-close'
+                          ? 'closing CirCAD'
+                          : leaveConfirmAction === 'update-restart'
+                          ? 'restarting to update'
+                          : 'returning to Home'
+                      }?`
+                    : `Stop the running simulation and ${
+                        leaveConfirmAction === 'app-close'
+                          ? 'close CirCAD'
+                          : leaveConfirmAction === 'update-restart'
+                          ? 'restart to update'
+                          : 'return to Home'
+                      }?`}
                 </div>
-                {dirty && (
-                  <span
-                    style={{
-                      fontSize: 'calc(10px * var(--ui-font-scale, 1))',
-                      fontWeight: 700,
-                      padding: '2px 7px',
-                      borderRadius: 4,
-                      background: 'rgba(245, 158, 11, 0.15)',
-                      color: '#f59e0b',
-                    }}
-                  >
-                    UNSAVED
-                  </span>
-                )}
+                <div style={{ fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', lineHeight: 1.45 }}>
+                  {dirty ? "Your changes will be lost if you don't save them." : 'All project changes are already saved.'}
+                  {sim.running ? ' The active simulation will be stopped.' : ''}
+                </div>
               </div>
 
-              <p style={{ margin: 0, fontSize: 'calc(12.5px * var(--ui-font-scale, 1))', lineHeight: 1.5, color: 'var(--text)' }}>
-                Would you like to save your changes before{' '}
-                {leaveConfirmAction === 'app-close'
-                  ? 'closing CirCAD'
-                  : leaveConfirmAction === 'update-restart'
-                  ? 'restarting to install the update'
-                  : 'returning to Home'}?
-              </p>
-
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginTop: 2 }}>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 8, marginTop: 4 }}>
                 <button
                   className="cad-btn-secondary"
                   onClick={() => setLeaveConfirmAction(null)}
                 >
                   Cancel
                 </button>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button
-                    className="cad-btn-secondary"
-                    style={{
-                      color: '#ef4444',
-                      borderColor: 'rgba(239, 68, 68, 0.45)',
-                      background: 'rgba(239, 68, 68, 0.1)',
-                    }}
-                    onClick={() => handleConfirmLeave(false)}
-                  >
-                    {leaveConfirmAction === 'app-close'
-                      ? 'Discard & Exit'
-                      : leaveConfirmAction === 'update-restart'
-                      ? 'Discard & Update'
-                      : 'Discard & Leave'}
-                  </button>
+                <button
+                  className="cad-btn-secondary"
+                  onClick={() => handleConfirmLeave(false)}
+                >
+                  {dirty ? "Don't Save" : 'Continue'}
+                </button>
+                {dirty && (
                   <button
                     className="cad-btn-primary"
                     onClick={() => handleConfirmLeave(true)}
@@ -7516,9 +7467,9 @@ export function App() {
                       ? 'Save & Exit'
                       : leaveConfirmAction === 'update-restart'
                       ? 'Save & Update'
-                      : 'Save & Leave'}
+                      : 'Save'}
                   </button>
-                </div>
+                )}
               </div>
             </div>
           </div>
