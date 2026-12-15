@@ -63,6 +63,8 @@ import { StartPage } from './components/StartPage';
 import { ThemedSelect } from './components/ThemedSelect';
 import { solveCircuit, type DrivenPin, type TransientState } from './engine/circuitSolver';
 import { runCircuitDoctor } from './engine/circuitDoctor';
+import { exportKicadSchematic, exportSpiceNetlist } from './engine/cadExporters';
+import { analyzeCodeToSchematicSync } from './engine/pinSync';
 import {
   AVR_FIRMWARE_PRESETS,
   createAvrInstance,
@@ -397,6 +399,12 @@ export function App() {
     }
   });
   const [calcOpen, setCalcOpen] = useState(false);
+  const [cmdPaletteOpen, setCmdPaletteOpen] = useState(false);
+  const [cmdQuery, setCmdQuery] = useState('');
+  const [meterOpen, setMeterOpen] = useState(false);
+  const [meterMode, setMeterMode] = useState<'V' | 'mA' | 'R'>('V');
+  const [meterProbeA, setMeterProbeA] = useState('');
+  const [meterProbeB, setMeterProbeB] = useState('');
   const [exportModalOpen, setExportModalOpen] = useState(false);
   const [pdfTitle, setPdfTitle] = useState('');
   const [pdfIncludeSch, setPdfIncludeSch] = useState(true);
@@ -1263,6 +1271,13 @@ export function App() {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
       const inText = tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA';
+
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'p') {
+        e.preventDefault();
+        setCmdQuery('');
+        setCmdPaletteOpen((o) => !o);
+        return;
+      }
 
       if (e.key === 'F5') {
         e.preventDefault();
@@ -3682,6 +3697,23 @@ export function App() {
           >
             <Calculator size={13} /> Calc
           </button>
+          <button
+            className={`cad-tbtn ${meterOpen ? 'active' : ''}`}
+            onClick={() => setMeterOpen(true)}
+            title="Bench Multimeter (Voltage, Current, Continuity)"
+          >
+            Meter
+          </button>
+          <button
+            className="cad-tbtn"
+            onClick={() => {
+              setCmdQuery('');
+              setCmdPaletteOpen(true);
+            }}
+            title="Command Palette (Ctrl+Shift+P)"
+          >
+            ⌘
+          </button>
         </div>
         </div>
 
@@ -5844,6 +5876,50 @@ export function App() {
                           );
                         })}
                       </div>
+                      {def?.category === 'MCU' && (() => {
+                        const syncItems = analyzeCodeToSchematicSync(currentFw.code, targetComp, nets);
+                        if (syncItems.length === 0) return null;
+                        return (
+                          <div style={{ marginTop: 4, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                            <div style={{ fontSize: 'calc(10.5px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-dim)' }}>
+                              CODE ↔ SCHEMATIC PIN SYNC
+                            </div>
+                            {syncItems.map((si) => {
+                              const status =
+                                si.usedInCode && si.wiredInSchematic
+                                  ? 'Synced'
+                                  : si.usedInCode
+                                  ? 'Unwired in .sch'
+                                  : 'Unused in code';
+                              const col =
+                                si.usedInCode && si.wiredInSchematic
+                                  ? 'var(--green)'
+                                  : si.usedInCode
+                                  ? 'var(--amber)'
+                                  : 'var(--text-dim)';
+                              return (
+                                <div
+                                  key={si.pinId}
+                                  style={{
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'center',
+                                    padding: '3px 7px',
+                                    borderRadius: 3,
+                                    background: 'var(--bg-dock)',
+                                    border: '1px solid var(--border-subtle)',
+                                    fontSize: 'calc(10.5px * var(--ui-font-scale, 1))',
+                                    fontFamily: 'var(--mono)',
+                                  }}
+                                >
+                                  <span style={{ color: 'var(--text-bright)' }}>{si.pinName}</span>
+                                  <span style={{ color: col, fontWeight: 600 }}>{status}</span>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        );
+                      })()}
                     </>
                   );
                 })()}
@@ -7402,10 +7478,266 @@ export function App() {
                   Generates F.Cu, B.Cu, Mask, Silkscreen, Edge.Cuts, and Excellon drill files for PCB manufacturing.
                 </span>
               </button>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                <button
+                  className="cad-btn-secondary"
+                  style={{ height: 34 }}
+                  onClick={() => {
+                    const spice = exportSpiceNetlist(project, nets);
+                    const blob = new Blob([spice], { type: 'text/plain;charset=utf-8' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `${project.name.replace(/\s+/g, '_')}.cir`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    setExportModalOpen(false);
+                    setStatusNotice('Exported SPICE Netlist (.cir)');
+                    window.setTimeout(() => setStatusNotice(null), 2200);
+                  }}
+                >
+                  Export SPICE (.cir)
+                </button>
+                <button
+                  className="cad-btn-secondary"
+                  style={{ height: 34 }}
+                  onClick={() => {
+                    const kicad = exportKicadSchematic(project);
+                    const blob = new Blob([kicad], { type: 'text/plain;charset=utf-8' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `${project.name.replace(/\s+/g, '_')}.kicad_sch`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    setExportModalOpen(false);
+                    setStatusNotice('Exported KiCad Schematic (.kicad_sch)');
+                    window.setTimeout(() => setStatusNotice(null), 2200);
+                  }}
+                >
+                  Export KiCad (.kicad_sch)
+                </button>
+              </div>
             </div>
           </div>
         </div>
       )}
+
+      {cmdPaletteOpen && (() => {
+        const actions: Array<{ label: string; hint?: string; run: () => void }> = [
+          { label: sim.running ? 'Stop Simulation' : 'Start Simulation', hint: 'F5', run: toggleSimulation },
+          { label: 'Step One Firmware Instruction', hint: 'Debug', run: handleStepSimulation },
+          { label: schematicStyle === 'ieee' ? 'Switch to Realistic View' : 'Switch to IEEE Schematic Sheet', hint: 'View', run: () => { setViewMode('schematic'); setSchematicStyle((s) => (s === 'realistic' ? 'ieee' : 'realistic')); } },
+          { label: pcb3D ? 'Switch to 2D PCB Layout' : 'Open 3D Isometric PCB View', hint: 'PCB', run: () => { setViewMode('pcb'); setPcb3D((v) => !v); } },
+          { label: 'Auto-Route Unrouted PCB Nets', hint: `${ratsnest.length} nets`, run: () => { setViewMode('pcb'); handleAutoRoutePcb(); } },
+          { label: 'Auto-Colorize Wires by Net', hint: 'Schematic', run: handleAutoColorizeWires },
+          { label: 'Auto-Place Parts on Breadboard', hint: 'Schematic', run: handleAutoLayoutBreadboard },
+          { label: 'Open Bench Multimeter (V / mA / Ω)', hint: 'Instrument', run: () => setMeterOpen(true) },
+          { label: 'Export Project (PDF / Gerber / SPICE / KiCad)', hint: 'Export', run: () => setExportModalOpen(true) },
+          { label: 'Save Project', hint: 'Ctrl+S', run: () => void handleSaveProject() },
+          { label: theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode', hint: 'Theme', run: () => setTheme((t) => (t === 'dark' ? 'light' : 'dark')) },
+          { label: 'Open Preferences & Settings', hint: 'Settings', run: () => setSettingsOpen(true) },
+          ...Object.entries(COMPONENT_LIBRARY).map(([k, def]) => ({
+            label: `Add ${def.name}`,
+            hint: def.category,
+            run: () => {
+              setViewMode('schematic');
+              setSchTool('place');
+              setPlacingKind(k as ComponentKind);
+            },
+          })),
+        ];
+        const q = cmdQuery.trim().toLowerCase();
+        const filtered = (q ? actions.filter((a) => a.label.toLowerCase().includes(q) || (a.hint && a.hint.toLowerCase().includes(q))) : actions).slice(0, 14);
+        return (
+          <div className="cad-modal-backdrop" onClick={() => setCmdPaletteOpen(false)}>
+            <div
+              className="cad-modal"
+              style={{ width: 520, maxWidth: '94vw', alignSelf: 'flex-start', marginTop: 64 }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div style={{ padding: '8px 10px', borderBottom: '1px solid var(--border)', background: 'var(--bg-dock)' }}>
+                <input
+                  autoFocus
+                  className="cad-input"
+                  style={{ width: '100%' }}
+                  placeholder="Type a command or component name (e.g. IEEE, 3D, resistor, ESP32)..."
+                  value={cmdQuery}
+                  onChange={(e) => setCmdQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') setCmdPaletteOpen(false);
+                    else if (e.key === 'Enter' && filtered[0]) {
+                      filtered[0].run();
+                      setCmdPaletteOpen(false);
+                    }
+                  }}
+                />
+              </div>
+              <div style={{ maxHeight: 340, overflowY: 'auto', padding: 4, display: 'flex', flexDirection: 'column', gap: 1 }}>
+                {filtered.length === 0 ? (
+                  <div style={{ padding: 14, textAlign: 'center', color: 'var(--text-dim)', fontSize: 'calc(12px * var(--ui-font-scale, 1))' }}>
+                    No matching commands or parts
+                  </div>
+                ) : (
+                  filtered.map((item, idx) => (
+                    <button
+                      key={`${item.label}-${idx}`}
+                      className="cad-menu-action"
+                      onClick={() => {
+                        item.run();
+                        setCmdPaletteOpen(false);
+                      }}
+                    >
+                      <span>{item.label}</span>
+                      {item.hint && <span className="cad-shortcut">{item.hint}</span>}
+                    </button>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {meterOpen && (() => {
+        const pinOptions = project.components.flatMap((c) => {
+          const def = COMPONENT_LIBRARY[c.kind];
+          return (def?.pins ?? []).map((p) => ({
+            value: `${c.id}:${p.id}`,
+            label: `${c.refDes}.${p.name}`,
+            hint: def?.name,
+          }));
+        });
+        const compOptions = project.components.map((c) => ({
+          value: c.id,
+          label: `${c.refDes} (${COMPONENT_LIBRARY[c.kind]?.name ?? c.kind})`,
+        }));
+        const vA = meterProbeA ? sim.pinVoltages?.[meterProbeA] : undefined;
+        const vB = meterProbeB ? sim.pinVoltages?.[meterProbeB] : undefined;
+        const netA = meterProbeA ? nets.find((n) => n.pins.some((p) => `${p.componentId}:${p.pinId}` === meterProbeA))?.name : undefined;
+        const netB = meterProbeB ? nets.find((n) => n.pins.some((p) => `${p.componentId}:${p.pinId}` === meterProbeB))?.name : undefined;
+
+        let displayVal = '0.00 V';
+        let subInfo = 'Select Red (+) and Black (−) probes';
+        if (meterMode === 'V') {
+          if (vA !== undefined && vB !== undefined) {
+            displayVal = `${(vA - vB).toFixed(2)} V`;
+            subInfo = `V+ = ${vA.toFixed(2)}V · V− = ${vB.toFixed(2)}V`;
+          } else if (vA !== undefined) {
+            displayVal = `${vA.toFixed(2)} V`;
+            subInfo = 'Referenced to 0V GND';
+          } else {
+            displayVal = sim.running ? '0.00 V' : 'PAUSED';
+          }
+        } else if (meterMode === 'R') {
+          if (meterProbeA && meterProbeB) {
+            if (netA && netB && netA === netB) {
+              displayVal = '0.05 Ω · BEEP';
+              subInfo = `Continuity on net ${netA}`;
+            } else {
+              displayVal = 'OL (Open)';
+              subInfo = 'No direct continuity between probes';
+            }
+          } else {
+            displayVal = 'OL';
+          }
+        } else {
+          const targetCid = meterProbeA.split(':')[0] || selectedId || project.components[0]?.id || '';
+          const ma = targetCid ? sim.componentCurrentsMa[targetCid] : undefined;
+          displayVal = ma !== undefined ? `${ma.toFixed(2)} mA` : '0.00 mA';
+          const cObj = project.components.find((c) => c.id === targetCid);
+          subInfo = cObj ? `Branch current through ${cObj.refDes}` : 'Select a component';
+        }
+
+        return (
+          <div className="cad-modal-backdrop" onClick={() => setMeterOpen(false)}>
+            <div className="cad-modal" style={{ width: 420, maxWidth: '94vw' }} onClick={(e) => e.stopPropagation()}>
+              <div className="cad-modal-header" style={{ padding: '10px 14px' }}>
+                <span>Bench Multimeter</span>
+                <button className="cad-btn-secondary" onClick={() => setMeterOpen(false)}>
+                  Close
+                </button>
+              </div>
+              <div className="cad-modal-body" style={{ gap: 12 }}>
+                <div style={{ padding: '12px 14px', borderRadius: 4, background: '#0e1714', border: '1px solid #264037', fontFamily: 'var(--mono)' }}>
+                  <div style={{ fontSize: 'calc(22px * var(--ui-font-scale, 1))', fontWeight: 700, color: '#4ade80', letterSpacing: '0.03em' }}>
+                    {displayVal}
+                  </div>
+                  <div style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', color: '#86efac', opacity: 0.85, marginTop: 2 }}>
+                    {subInfo}
+                  </div>
+                </div>
+
+                <div className="cad-segmented" style={{ width: '100%' }}>
+                  {(
+                    [
+                      ['V', 'DC Volts (V)'],
+                      ['mA', 'Current (mA)'],
+                      ['R', 'Continuity (Ω)'],
+                    ] as const
+                  ).map(([m, lbl]) => (
+                    <button
+                      key={m}
+                      type="button"
+                      className={`cad-segmented-btn ${meterMode === m ? 'active' : ''}`}
+                      style={{ flex: 1, justifyContent: 'center' }}
+                      onClick={() => setMeterMode(m)}
+                    >
+                      {lbl}
+                    </button>
+                  ))}
+                </div>
+
+                {meterMode === 'mA' ? (
+                  <div>
+                    <div style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginBottom: 4 }}>
+                      Component Branch
+                    </div>
+                    <ThemedSelect
+                      style={{ width: '100%' }}
+                      value={meterProbeA.split(':')[0] || selectedId || ''}
+                      placeholder="Select component..."
+                      searchable
+                      onChange={(val) => setMeterProbeA(val)}
+                      options={compOptions}
+                    />
+                  </div>
+                ) : (
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                    <div>
+                      <div style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', color: '#ef4444', fontWeight: 600, marginBottom: 4 }}>
+                        Red Probe (+)
+                      </div>
+                      <ThemedSelect
+                        style={{ width: '100%' }}
+                        value={meterProbeA}
+                        placeholder="Select pin..."
+                        searchable
+                        onChange={(val) => setMeterProbeA(val)}
+                        options={pinOptions}
+                      />
+                    </div>
+                    <div>
+                      <div style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', fontWeight: 600, marginBottom: 4 }}>
+                        Black Probe (−)
+                      </div>
+                      <ThemedSelect
+                        style={{ width: '100%' }}
+                        value={meterProbeB}
+                        placeholder="GND (0V)"
+                        searchable
+                        onChange={(val) => setMeterProbeB(val)}
+                        options={pinOptions}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {calcOpen && (
         <div className="cad-modal-backdrop" onClick={() => setCalcOpen(false)}>
