@@ -53,7 +53,7 @@ interface SchematicCanvasProps {
   nets?: Net[];
   tool: SchematicTool;
   placingKind: ComponentKind | null;
-  placingRotation: 0 | 90 | 180 | 270;
+  placingRotation: number;
   selectedId: string | null;
   selectedIds?: string[];
   sim: SimulationSnapshot;
@@ -63,7 +63,7 @@ interface SchematicCanvasProps {
   onMoveComponent: (id: string, x: number, y: number) => void;
   onMoveSelection?: (dx: number, dy: number) => void;
   onUpdateWirePoints?: (wireId: string, points: Point[]) => void;
-  onPlaceComponent: (kind: ComponentKind, x: number, y: number, rotation: 0 | 90 | 180 | 270) => void;
+  onPlaceComponent: (kind: ComponentKind, x: number, y: number, rotation: number) => void;
   onAddWire: (points: Point[]) => void;
   onToggleButton: (id: string, pressed: boolean) => void;
   onToggleSwitch?: (id: string) => void;
@@ -565,7 +565,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
         kind: ComponentKind;
         x: number;
         y: number;
-        rotation: 0 | 90 | 180 | 270;
+        rotation: number;
         props: Record<string, string | number | boolean>;
       },
       ghost = false
@@ -605,22 +605,35 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
       }
 
       const isMirrored = Boolean(comp.props?.mirrorX);
+      const isArbitraryAngle = ((comp.rotation % 90) + 90) % 90 !== 0;
+      const bodyW = isArbitraryAngle ? def.width * GRID_PX : pw;
+      const bodyH = isArbitraryAngle ? def.height * GRID_PX : ph;
+      const bodyPx = isArbitraryAngle ? cx - bodyW / 2 : px;
+      const bodyPy = isArbitraryAngle ? cy - bodyH / 2 : py;
+      const bodyComp = isArbitraryAngle ? { ...comp, rotation: 0 } : comp;
+
       if (isMirrored) {
         ctx.save();
         ctx.translate(cx, 0);
         ctx.scale(-1, 1);
         ctx.translate(-cx, 0);
       }
+      if (isArbitraryAngle) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate((comp.rotation * Math.PI) / 180);
+        ctx.translate(-cx, -cy);
+      }
 
       if (schematicStyle === 'ieee') {
         renderIeeeComponent(
           ctx,
-          comp as SchematicComponent,
+          bodyComp as SchematicComponent,
           def,
-          px,
-          py,
-          pw,
-          ph,
+          bodyPx,
+          bodyPy,
+          bodyW,
+          bodyH,
           cx,
           cy,
           GRID_PX,
@@ -633,15 +646,15 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
           ctx,
           comp.kind,
           comp.refDes,
-          px,
-          py,
-          pw,
-          ph,
+          bodyPx,
+          bodyPy,
+          bodyW,
+          bodyH,
           isSelected,
           comp.id ? sim.mcuPins[comp.id] : undefined
         );
       } else if (
-        drawRealisticComponent(ctx, comp, px, py, pw, ph, GRID_PX, sim)
+        drawRealisticComponent(ctx, bodyComp, bodyPx, bodyPy, bodyW, bodyH, GRID_PX, sim)
       ) {
         // Rendered by realistic physical component renderer
       } else if (comp.kind === 'resistor' || comp.kind === 'ldr') {
@@ -1263,6 +1276,9 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
         ctx.fillText(def.name.split(' ')[0], cx + 6, cy + 10);
       }
 
+      if (isArbitraryAngle) {
+        ctx.restore();
+      }
       if (isMirrored) {
         ctx.restore();
       }
@@ -1274,23 +1290,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
         const pinPx = px + local.x * GRID_PX;
         const pinPy = py + local.y * GRID_PX;
 
-        if (schematicStyle === 'ieee') {
-        renderIeeeComponent(
-          ctx,
-          comp as SchematicComponent,
-          def,
-          px,
-          py,
-          pw,
-          ph,
-          cx,
-          cy,
-          GRID_PX,
-          sim,
-          isDark,
-          rotateLocalPoint
-        );
-      } else if (def.category === 'MCU') {
+        if (schematicStyle !== 'ieee' && def.category === 'MCU') {
           const effSide =
             comp.rotation === 0
               ? pin.side

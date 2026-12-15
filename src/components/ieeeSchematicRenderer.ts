@@ -124,7 +124,7 @@ export function renderIeeeComponent(
   gridPx: number,
   sim: SimulationSnapshot,
   isDark: boolean,
-  rotateLocalPoint: (dx: number, dy: number, w: number, h: number, rot: 0 | 90 | 180 | 270) => { x: number; y: number }
+  rotateLocalPoint: (dx: number, dy: number, w: number, h: number, rot: number) => { x: number; y: number }
 ): void {
   const symStroke = isDark ? '#f87171' : '#b91c1c';
   const labelCol = isDark ? '#e5e7eb' : '#1e293b';

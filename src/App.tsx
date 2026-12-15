@@ -19,6 +19,7 @@ import {
   Files,
   FlipHorizontal2,
   Folder,
+  Gauge,
   GitBranch,
   Grid,
   Lasso,
@@ -46,6 +47,7 @@ import {
   Trash2,
   Undo2,
   Upload,
+  Usb,
   Wand2,
   Waypoints,
   X,
@@ -528,7 +530,7 @@ export function App() {
   // Schematic state
   const [schTool, setSchTool] = useState<SchematicTool>('select');
   const [placingKind, setPlacingKind] = useState<ComponentKind | null>(null);
-  const [placingRotation, setPlacingRotation] = useState<0 | 90 | 180 | 270>(0);
+  const [placingRotation, setPlacingRotation] = useState<number>(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
@@ -1178,13 +1180,13 @@ export function App() {
 
   const rotateSelected = useCallback(() => {
     if (schTool === 'place') {
-      setPlacingRotation((r) => ((r + 90) % 360) as 0 | 90 | 180 | 270);
+      setPlacingRotation((r) => (r + 15) % 360);
     } else if (selectedId) {
       if (viewMode === 'schematic') {
         updateComponents((comps) =>
           comps.map((c) =>
             c.id === selectedId
-              ? { ...c, rotation: ((c.rotation + 90) % 360) as 0 | 90 | 180 | 270 }
+              ? { ...c, rotation: (c.rotation + 15) % 360 }
               : c
           )
         );
@@ -1195,7 +1197,7 @@ export function App() {
             ...prev.pcb,
             footprints: prev.pcb.footprints.map((fp) =>
               fp.componentId === selectedId
-                ? { ...fp, rotation: ((fp.rotation + 90) % 360) as 0 | 90 | 180 | 270 }
+                ? { ...fp, rotation: (fp.rotation + 15) % 360 }
                 : fp
             ),
           },
@@ -1794,7 +1796,7 @@ export function App() {
     kind: ComponentKind,
     x: number,
     y: number,
-    rotation: 0 | 90 | 180 | 270
+    rotation: number
   ) => {
     if (!project) return;
     const def = COMPONENT_LIBRARY[kind];
@@ -3722,7 +3724,7 @@ export function App() {
             onClick={() => setMeterOpen(true)}
             title="Bench Multimeter (Voltage, Current, Continuity)"
           >
-            Meter
+            <Gauge size={13} /> Meter
           </button>
         </div>
         </div>
@@ -3776,10 +3778,11 @@ export function App() {
           )}
           <button
             className="cad-tbtn"
+            style={{ padding: '0 7px' }}
             onClick={() => void handleConnectUsbBoard()}
             title="Connect Physical USB Board (WebSerial)"
           >
-            USB
+            <Usb size={13} /> USB
           </button>
           <button className="cad-tbtn" onClick={resetSimulation} title="Reset Simulation">
             <RotateCw size={13} />
@@ -3896,7 +3899,7 @@ export function App() {
               <button className="adobe-tool-icon" title="Duplicate (Ctrl+D)" onClick={duplicateSelected}>
                 <CopyPlus size={14} />
               </button>
-              <button className="adobe-tool-icon" title="Rotate CW 90° (R)" onClick={rotateSelected}>
+              <button className="adobe-tool-icon" title="Rotate CW 15° (R)" onClick={rotateSelected}>
                 <RotateCw size={14} />
               </button>
               {viewMode === 'schematic' && (
@@ -3910,15 +3913,15 @@ export function App() {
               )}
               <button
                 className="adobe-tool-icon"
-                title="Rotate CCW 90°"
+                title="Rotate CCW 15°"
                 onClick={() => {
                   if (schTool === 'place') {
-                    setPlacingRotation((r) => (((r + 270) % 360) as 0 | 90 | 180 | 270));
+                    setPlacingRotation((r) => (r + 345) % 360);
                   } else if (selectedId && viewMode === 'schematic') {
                     updateComponents((comps) =>
                       comps.map((c) =>
                         c.id === selectedId
-                          ? { ...c, rotation: (((c.rotation + 270) % 360) as 0 | 90 | 180 | 270) }
+                          ? { ...c, rotation: (c.rotation + 345) % 360 }
                           : c
                       )
                     );

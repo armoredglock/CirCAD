@@ -2952,9 +2952,10 @@ export function rotateLocalPoint(
   dy: number,
   width: number,
   height: number,
-  rotation: 0 | 90 | 180 | 270
+  rotation: number
 ): Point {
-  switch (rotation) {
+  const norm = ((rotation % 360) + 360) % 360;
+  switch (norm) {
     case 0:
       return { x: dx, y: dy };
     case 90:
@@ -2963,18 +2964,35 @@ export function rotateLocalPoint(
       return { x: width - dx, y: height - dy };
     case 270:
       return { x: dy, y: width - dx };
+    default: {
+      const rad = (norm * Math.PI) / 180;
+      const cos = Math.cos(rad);
+      const sin = Math.sin(rad);
+      const rotW = width * Math.abs(cos) + height * Math.abs(sin);
+      const rotH = width * Math.abs(sin) + height * Math.abs(cos);
+      const cx = dx - width / 2;
+      const cy = dy - height / 2;
+      return {
+        x: Number((cx * cos - cy * sin + rotW / 2).toFixed(3)),
+        y: Number((cx * sin + cy * cos + rotH / 2).toFixed(3)),
+      };
+    }
   }
 }
 
 export function getRotatedSize(
   width: number,
   height: number,
-  rotation: 0 | 90 | 180 | 270
+  rotation: number
 ): { width: number; height: number } {
-  if (rotation === 90 || rotation === 270) {
-    return { width: height, height: width };
-  }
-  return { width, height };
+  const norm = ((rotation % 360) + 360) % 360;
+  if (norm === 0 || norm === 180) return { width, height };
+  if (norm === 90 || norm === 270) return { width: height, height: width };
+  const rad = (norm * Math.PI) / 180;
+  return {
+    width: Number((width * Math.abs(Math.cos(rad)) + height * Math.abs(Math.sin(rad))).toFixed(3)),
+    height: Number((width * Math.abs(Math.sin(rad)) + height * Math.abs(Math.cos(rad))).toFixed(3)),
+  };
 }
 
 export function getPinWorldGridPos(
@@ -2982,7 +3000,7 @@ export function getPinWorldGridPos(
     kind: ComponentKind;
     x: number;
     y: number;
-    rotation: 0 | 90 | 180 | 270;
+    rotation: number;
     props?: Record<string, string | number | boolean>;
   },
   pinId: string
@@ -2998,7 +3016,7 @@ export function getPinWorldGridPos(
 export function rotateMmOffset(
   xMm: number,
   yMm: number,
-  rotation: 0 | 90 | 180 | 270
+  rotation: number
 ): Point {
   const rad = (rotation * Math.PI) / 180;
   const cos = Math.round(Math.cos(rad));

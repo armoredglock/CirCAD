@@ -39,7 +39,7 @@ export function drawRealisticComponent(
     kind: ComponentKind;
     x: number;
     y: number;
-    rotation: 0 | 90 | 180 | 270;
+    rotation: number;
     props: Record<string, string | number | boolean>;
   },
   px: number,
