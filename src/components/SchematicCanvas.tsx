@@ -221,13 +221,20 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
     return best;
   };
 
+  const isBreadboardKind = (kind: string) =>
+    kind === 'breadboard' || kind === 'breadboard_half' || kind === 'breadboard_mini';
+
   const hitTestComponent = (gx: number, gy: number): SchematicComponent | null => {
-    for (let i = components.length - 1; i >= 0; i--) {
-      const c = components[i];
-      const def = COMPONENT_LIBRARY[c.kind];
-      const size = getRotatedSize(def.width, def.height, c.rotation);
-      if (gx >= c.x && gx <= c.x + size.width && gy >= c.y && gy <= c.y + size.height) {
-        return c;
+    // Check non-breadboard parts first so components sitting on top of a breadboard are selectable
+    for (const passBreadboards of [false, true]) {
+      for (let i = components.length - 1; i >= 0; i--) {
+        const c = components[i];
+        if (isBreadboardKind(c.kind) !== passBreadboards) continue;
+        const def = COMPONENT_LIBRARY[c.kind];
+        const size = getRotatedSize(def.width, def.height, c.rotation);
+        if (gx >= c.x && gx <= c.x + size.width && gy >= c.y && gy <= c.y + size.height) {
+          return c;
+        }
       }
     }
     return null;
@@ -1368,7 +1375,10 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
     };
 
     for (const comp of components) {
-      drawComponent(comp, false);
+      if (isBreadboardKind(comp.kind)) drawComponent(comp, false);
+    }
+    for (const comp of components) {
+      if (!isBreadboardKind(comp.kind)) drawComponent(comp, false);
     }
 
     if (tool === 'place' && placingKind) {

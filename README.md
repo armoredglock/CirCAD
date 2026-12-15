@@ -33,11 +33,12 @@ Most hardware tools force you to bounce between three separate apps — a browse
 **CirCAD puts the whole workbench in one offline desktop app:**
 
 - **Drop-In Tinkercad Compatibility** — Paste standard `setup()` / `loop()` sketches using `LED_BUILTIN`, `digitalWrite(13, HIGH)`, `analogWrite()`, `tone()`, `INPUT_PULLUP`, `#define`, or `A0`–`A5` and run them immediately across Arduino, ESP32, Pico, STM32, and ATtiny85 boards without rewriting pin names.
-- **Circuit Safety Doctor** — Automatically flags **5V ↔ 3.3V logic mismatches**, **power-to-GND shorts**, **LEDs missing series resistors**, and **unconnected MCU grounds** right in the DRC & Netlist panel.
-- **One-Click Wire Auto-Coloring** — Color-code an entire schematic by net (`5V` Red, `3V3` Orange, `GND` Slate, `TX/RX/I2C/SPI` Amber, Analog Violet, GPIO Blue) in a single click.
-- **Battery Runtime Estimator** — Live current draw (`mA @ 5V`) and estimated hours on **9V (500 mAh)**, **4×AA (2400 mAh)**, and **18650 Li-Ion (2600 mAh)** packs.
-- **Multi-MCU, Multi-Language** — Wire multiple boards together (e.g. dual ESP32s or Uno + Nano) and assign separate `.ino`, `.py` (MicroPython), `.c`, or `.cpp` files to each board.
-- **Live-Mirrored PCB & Manufacturing** — Every board and component placed or moved in `.sch` mirrors its exact layout into `.pcb`, ready for manual/auto-routing, DRC, RS-274X Gerber + Excellon drill export, or PDF documentation export.
+- **IEEE Schematic Sheet & 3D Isometric PCB View** — Switch between realistic board artwork and a classic IEEE title-block schematic sheet, or inspect `.pcb` traces in an interactive 3D Isometric view with animated current flow.
+- **Step Debugger, Bench Multimeter & Protocol Decoder** — Pause and step through firmware one `loop()` cycle at a time, probe voltage/current/resistance with the Bench Multimeter, and decode live **UART, I2C, and SPI** bus frames in the Logic Analyzer.
+- **Code ↔ Schematic Pin Sync & Breadboard Auto-Layout** — Placing your cursor on a pin number in the editor highlights that exact pin on the board; **Auto-Place Parts on Breadboard** cleanly arranges passives on top of 830/400/170-point breadboards.
+- **Circuit Safety Doctor & 0.25W Thermal Overload** — Flags **5V ↔ 3.3V logic mismatches**, **power-to-GND shorts**, **missing LED series resistors**, and **unconnected grounds**, while simulating **0.25W resistor/bulb overloads** with blast animations.
+- **WebSerial USB Bridge & Command Palette (`Ctrl+Shift+P`)** — Stream live Serial data from physical Arduino/ESP32 hardware over WebSerial and trigger any tool, view, or diagnostic instantly via `Ctrl+Shift+P`.
+- **Multi-Format Exports** — Export **Gerber RS-274X + Excellon**, multi-page **Project PDFs** (Schematic + PCB + Code), **SPICE (`.cir`)**, and **KiCad (`.kicad_sch`)**.
 
 ---
 
@@ -68,12 +69,13 @@ CirCAD checks `armoredglock/CirCAD` on startup (and via **Settings → GitHub Up
 
 | Action | Shortcut |
 | --- | --- |
+| Command Palette | `Ctrl+Shift+P` |
 | Start / Pause Simulation | `F5` |
 | Select / Exit Wire Mode | `V` / `Esc` |
 | Wire / Route Tool | `W` |
 | Lasso Select | `L` |
 | Voltage Probe | `P` |
-| Rotate 90° / Mirror Horizontal | `R` / `M` |
+| Rotate 15° / Mirror Horizontal | `R` / `M` |
 | Switch Open Tabs | `Ctrl+Tab` / `Ctrl+Shift+Tab` |
 | Duplicate / Delete | `Ctrl+D` / `Del` |
 | Undo / Redo | `Ctrl+Z` / `Ctrl+Y` |

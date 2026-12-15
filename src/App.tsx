@@ -417,6 +417,7 @@ export function App() {
   const [schViewport, setSchViewport] = useState({ panX: 64, panY: 44, zoom: 1, canvasW: 900, canvasH: 600 });
   const [pcbViewport, setPcbViewport] = useState({ panX: 80, panY: 50, zoom: 1.15, canvasW: 900, canvasH: 600 });
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [bomOpen, setBomOpen] = useState(false);
   const [calcVs, setCalcVs] = useState(5);
   const [calcVf, setCalcVf] = useState(2);
@@ -832,6 +833,10 @@ export function App() {
       window.setTimeout(() => setStatusNotice(null), 2600);
       return;
     }
+    const bbDef = COMPONENT_LIBRARY[bb.kind];
+    const isMini = bb.kind === 'breadboard_mini';
+    const cols = Math.max(1, Math.floor((bbDef.width - 4) / 4));
+    const rowOffsets = isMini ? [1, 4] : [3, 6];
     const placeableKinds = new Set<ComponentKind>([
       'resistor',
       'led',
@@ -846,21 +851,31 @@ export function App() {
       'potentiometer',
       'timer_555',
       'clock_gen',
+      'buzzer',
+      'ldr',
     ]);
     let slot = 0;
-    updateComponents((comps) =>
-      comps.map((c) => {
+    updateComponents((comps) => {
+      const placed = comps.map((c) => {
         if (!placeableKinds.has(c.kind)) return c;
-        const col = slot % 4;
-        const row = Math.floor(slot / 4);
+        const col = slot % cols;
+        const row = Math.floor(slot / cols);
         slot++;
+        const x = bb.x + 2 + col * 4;
+        const y =
+          row < rowOffsets.length
+            ? bb.y + rowOffsets[row]
+            : bb.y + bbDef.height + 1 + (row - rowOffsets.length) * 3;
         return {
           ...c,
-          x: bb.x + 2 + col * 6,
-          y: bb.y + 3 + row * 4,
+          x,
+          y,
         };
-      })
-    );
+      });
+      const isBB = (k: ComponentKind) =>
+        k === 'breadboard' || k === 'breadboard_half' || k === 'breadboard_mini';
+      return [...placed.filter((c) => isBB(c.kind)), ...placed.filter((c) => !isBB(c.kind))];
+    });
     setStatusNotice(`Auto-placed ${slot} component(s) onto ${bb.refDes}`);
     window.setTimeout(() => setStatusNotice(null), 2400);
   }, [project]);
@@ -2645,7 +2660,17 @@ export function App() {
             CirCAD is built completely free so students, hobbyists, and engineers can draw schematics, run Tinkercad-compatible firmware, inspect live voltages and faults, and export manufacturing-ready Gerbers offline on any machine.
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <button
+              className="cad-btn-secondary"
+              style={{ height: 28, padding: '0 12px' }}
+              onClick={() => {
+                setAboutOpen(false);
+                setGuideOpen(true);
+              }}
+            >
+              Feature Guide
+            </button>
             <button
               className="cad-btn-secondary"
               style={{ height: 28, padding: '0 12px' }}
@@ -2654,6 +2679,83 @@ export function App() {
               github.com/armoredglock
             </button>
           </div>
+        </div>
+      </div>
+    </div>
+  ) : null;
+
+  const guideSections: Array<{ title: string; items: Array<{ name: string; desc: string }> }> = [
+    {
+      title: 'Schematic & Drafting',
+      items: [
+        { name: 'Wiring & Node Mode', desc: 'Click any pin to route a wire, click empty grid to add corners, click a destination pin to finish, or press Esc to exit wiring mode.' },
+        { name: '15° Rotation & Mirror', desc: 'Select any part and press R to rotate in 15° steps (PCB & schematic) or M to mirror horizontally.' },
+        { name: 'IEEE Schematic View', desc: 'Toggle Schematic View in the top toolbar to switch between realistic board artwork and an IEEE title-block engineering sheet.' },
+        { name: 'Breadboard Auto-Layout', desc: 'Place a breadboard on the canvas, then run Auto-Place Parts on Breadboard from the top bar or Ctrl+Shift+P to arrange passives on top.' },
+        { name: 'Code-to-Pin Highlighting', desc: 'Place your cursor on a pin number or pinMode/digitalWrite line in the code editor to highlight that exact pin on the board.' },
+      ],
+    },
+    {
+      title: 'Simulation & Debugging',
+      items: [
+        { name: 'Run & Step Debugger', desc: 'Press F5 (or Simulate) to run live firmware. Use Step (Pause / Step / Continue) to execute loop() one step at a time with live GPIO state.' },
+        { name: 'Bench Multimeter & Voltages', desc: 'Toggle Voltages for floating non-overlapping node callouts, or open Meter to probe V, I, and R across any two nodes.' },
+        { name: 'Logic Analyzer & Protocol Decoder', desc: 'Open the Logic Analyzer in the right dock to inspect digital waveforms and decode UART, I2C, and SPI frames.' },
+        { name: 'Thermal Overload & Safety', desc: 'Resistors and bulbs enforce 0.25W / voltage ratings and show blast/burn animations on overload. Run Checks to catch floating pins or shorts.' },
+        { name: 'WebSerial USB Bridge', desc: 'Click USB in the toolbar to stream Serial output from a connected physical Arduino or ESP32 directly into the simulator.' },
+      ],
+    },
+    {
+      title: 'PCB, 3D View & Exports',
+      items: [
+        { name: 'Dual-Layer PCB & 3D View', desc: 'Open the .pcb tab to route F.Cu / B.Cu traces from ratsnest connections, then switch to 3D View to inspect components and animated current flow.' },
+        { name: 'Command Palette (Ctrl+Shift+P)', desc: 'Jump to any action, view, export, or diagnostic tool from anywhere in the workspace.' },
+        { name: 'Exports', desc: 'Click Export to generate multi-page Project PDFs (Schematic + PCB + Firmware), Gerber RS-274X, SPICE (.cir), or KiCad (.kicad_sch).' },
+      ],
+    },
+  ];
+
+  const guideModal = guideOpen ? (
+    <div className="cad-modal-backdrop" onClick={() => setGuideOpen(false)}>
+      <div className="cad-modal" style={{ width: 680, maxWidth: '94vw', maxHeight: '86vh', display: 'flex', flexDirection: 'column' }} onClick={(e) => e.stopPropagation()}>
+        <div className="cad-modal-header" style={{ padding: '12px 16px' }}>
+          <span>CirCAD User Guide &amp; Feature Reference</span>
+          <button
+            className="cad-tbtn"
+            style={{ height: 24, padding: '0 6px' }}
+            onClick={() => setGuideOpen(false)}
+          >
+            <X size={13} />
+          </button>
+        </div>
+        <div className="cad-modal-body" style={{ padding: 16, gap: 14, overflowY: 'auto' }}>
+          {guideSections.map((sec) => (
+            <div key={sec.title} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <div style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--accent)' }}>
+                {sec.title}
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                {sec.items.map((item) => (
+                  <div
+                    key={item.name}
+                    style={{
+                      padding: '8px 10px',
+                      borderRadius: 'var(--ui-radius, 3px)',
+                      background: 'var(--bg-dock)',
+                      border: '1px solid var(--border-subtle)',
+                    }}
+                  >
+                    <div style={{ fontSize: 'calc(12px * var(--ui-font-scale, 1))', fontWeight: 600, color: 'var(--text-bright)' }}>
+                      {item.name}
+                    </div>
+                    <div style={{ fontSize: 'calc(11.5px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginTop: 2, lineHeight: 1.45 }}>
+                      {item.desc}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
       </div>
     </div>
@@ -2675,6 +2777,7 @@ export function App() {
         {settingsModal}
         {updateModal}
         {aboutModal}
+        {guideModal}
       </>
     );
   }
@@ -3353,6 +3456,18 @@ export function App() {
             }}
           >
             Settings
+          </button>
+        </div>
+
+        <div className="cad-menu-item">
+          <button
+            className="cad-menu-trigger"
+            onClick={() => {
+              setOpenMenu(null);
+              setGuideOpen(true);
+            }}
+          >
+            Guide
           </button>
         </div>
 
@@ -7198,6 +7313,7 @@ export function App() {
       {settingsModal}
       {updateModal}
       {aboutModal}
+      {guideModal}
 
       {/* Gerber Export Modal */}
       {gerberBundle && (
@@ -7549,6 +7665,7 @@ export function App() {
           { label: 'Auto-Route Unrouted PCB Nets', hint: `${ratsnest.length} nets`, run: () => { setViewMode('pcb'); handleAutoRoutePcb(); } },
           { label: 'Auto-Colorize Wires by Net', hint: 'Schematic', run: handleAutoColorizeWires },
           { label: 'Auto-Place Parts on Breadboard', hint: 'Schematic', run: handleAutoLayoutBreadboard },
+          { label: 'Open User Guide & Feature Reference', hint: 'Help', run: () => setGuideOpen(true) },
           { label: 'Open Bench Multimeter (V / mA / Ω)', hint: 'Instrument', run: () => setMeterOpen(true) },
           { label: 'Export Project (PDF / Gerber / SPICE / KiCad)', hint: 'Export', run: () => setExportModalOpen(true) },
           { label: 'Save Project', hint: 'Ctrl+S', run: () => void handleSaveProject() },
