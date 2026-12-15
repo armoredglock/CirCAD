@@ -13,6 +13,7 @@ import {
   Keyboard,
   LayoutGrid,
   CheckCircle2,
+  X,
 } from 'lucide-react';
 import { createStarterForBoard } from '../library/templates';
 import { COMPONENT_LIBRARY } from '../library/components';
@@ -213,26 +214,22 @@ export const StartPage: React.FC<StartPageProps> = ({
         </div>
 
         <button
-          className="adobe-pill-primary"
-          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7 }}
+          className="cad-btn-primary"
+          style={{ height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7 }}
           onClick={handleCreate}
         >
           <PlusCircle size={14} /> Create Project
         </button>
 
         <button
-          className="adobe-pill-secondary"
-          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7 }}
+          className="cad-btn-secondary"
+          style={{ height: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 7 }}
           onClick={handleOpenFolderDialog}
         >
           <FolderOpen size={14} /> Open Folder...
         </button>
 
-        <div style={{ height: 1, background: 'var(--border)', margin: '6px 0' }} />
-
-        <div style={{ fontSize: 'calc(10px * var(--ui-font-scale, 1))', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-dim)', padding: '2px 10px' }}>
-          Workspace
-        </div>
+        <div style={{ height: 1, background: 'var(--border)', margin: '4px 0' }} />
 
         {(
           [
@@ -250,13 +247,12 @@ export const StartPage: React.FC<StartPageProps> = ({
                 display: 'flex',
                 alignItems: 'center',
                 gap: 8,
-                padding: '8px 10px',
-                borderRadius: 6,
+                padding: '7px 10px',
+                borderRadius: 'var(--ui-radius, 6px)',
                 background: active ? 'var(--bg-active)' : 'transparent',
                 border: 'none',
-                borderLeft: active ? '3px solid var(--accent)' : '3px solid transparent',
                 color: active ? 'var(--text-active)' : 'var(--text)',
-                fontWeight: active ? 600 : 400,
+                fontWeight: active ? 600 : 500,
                 fontSize: 'calc(12.5px * var(--ui-font-scale, 1))',
                 cursor: 'pointer',
                 textAlign: 'left',
@@ -274,12 +270,12 @@ export const StartPage: React.FC<StartPageProps> = ({
             display: 'flex',
             alignItems: 'center',
             gap: 8,
-            padding: '8px 10px',
-            borderRadius: 6,
+            padding: '7px 10px',
+            borderRadius: 'var(--ui-radius, 6px)',
             background: 'transparent',
             border: 'none',
-            borderLeft: '3px solid transparent',
             color: 'var(--text)',
+            fontWeight: 500,
             fontSize: 'calc(12.5px * var(--ui-font-scale, 1))',
             cursor: 'pointer',
             textAlign: 'left',
@@ -319,6 +315,7 @@ export const StartPage: React.FC<StartPageProps> = ({
 
         {availableUpdateVersion && onRestartToUpdate && (
           <button
+            className="cad-btn-primary"
             onClick={onRestartToUpdate}
             disabled={Boolean(updateProgress)}
             title={`Update to CirCAD v${availableUpdateVersion}`}
@@ -326,11 +323,6 @@ export const StartPage: React.FC<StartPageProps> = ({
               width: '100%',
               justifyContent: 'center',
               height: 32,
-              background: '#3b82f6',
-              color: '#ffffff',
-              border: 'none',
-              borderRadius: 999,
-              fontSize: 'calc(12px * var(--ui-font-scale, 1))',
               fontWeight: 600,
               cursor: updateProgress ? 'wait' : 'pointer',
               display: 'inline-flex',
@@ -338,7 +330,7 @@ export const StartPage: React.FC<StartPageProps> = ({
               gap: 6,
             }}
           >
-            {updateProgress ? `Updating ${updateProgress.percent}%...` : 'Restart to Update →'}
+            {updateProgress ? `Updating ${updateProgress.percent}%...` : 'Restart to Update'}
           </button>
         )}
 
@@ -720,7 +712,7 @@ export const StartPage: React.FC<StartPageProps> = ({
                       title="Remove from Recent"
                       onClick={(e) => handleRemoveRecent(e, entry.folderPath)}
                     >
-                      ×
+                      <X size={13} />
                     </button>
                   </div>
                 ))}
