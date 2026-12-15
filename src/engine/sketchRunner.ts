@@ -549,3 +549,96 @@ export function stepSketchRuntime(
 
   return { driven, pinStates: { ...rt.pinOutputs } };
 }
+
+export function stepSketchOneStatement(
+  rt: SketchRuntime,
+  comp: SchematicComponent,
+  onSerial?: (line: string) => void,
+  inputPinVoltages?: Record<string, number>
+): { driven: DrivenPin[]; pinStates: Record<string, boolean>; label: string } {
+  const logicV =
+    comp.kind === 'arduino_uno' ||
+    comp.kind === 'arduino_nano' ||
+    comp.kind === 'arduino_nano_every' ||
+    comp.kind === 'arduino_mega' ||
+    comp.kind === 'arduino_leonardo' ||
+    comp.kind === 'arduino_pro_mini' ||
+    comp.kind === 'arduino_uno_r4_minima' ||
+    comp.kind === 'arduino_uno_r4_wifi' ||
+    comp.kind === 'arduino_uno_r4_minima_in' ||
+    comp.kind === 'arduino_uno_r4_wifi_in' ||
+    comp.kind === 'attiny85'
+      ? 5.0
+      : 3.3;
+
+  rt.waitMsRemaining = 0;
+  let list = rt.inSetup ? rt.compiled.setupSteps : rt.compiled.loopSteps;
+  if (rt.inSetup && (list.length === 0 || rt.pc >= list.length)) {
+    rt.inSetup = false;
+    rt.pc = 0;
+    list = rt.compiled.loopSteps;
+  }
+  if (!rt.inSetup && list.length > 0 && rt.pc >= list.length) {
+    rt.pc = 0;
+  }
+
+  let label = 'idle';
+  if (list.length > 0) {
+    const step = list[rt.pc++];
+    if (step.op === 'write' && step.pin) {
+      const pId = resolvePinForBoard(step.pin, comp.kind);
+      rt.pinOutputs[pId] = Boolean(step.value);
+      if (rt.pinPwm) delete rt.pinPwm[pId];
+      label = `digitalWrite(${pId}, ${step.value ? 'HIGH' : 'LOW'})`;
+    } else if (step.op === 'pwm' && step.pin) {
+      const pId = resolvePinForBoard(step.pin, comp.kind);
+      const val = step.pwmValue ?? 0;
+      rt.pinOutputs[pId] = val > 0;
+      rt.pinPwm = rt.pinPwm ?? {};
+      rt.pinPwm[pId] = val;
+      label = `analogWrite(${pId}, ${val})`;
+    } else if (step.op === 'pin_mode' && step.pin) {
+      const pId = resolvePinForBoard(step.pin, comp.kind);
+      if (step.mode === 'INPUT_PULLUP' && !(pId in rt.pinOutputs)) rt.pinOutputs[pId] = true;
+      label = `pinMode(${pId}, ${step.mode ?? 'OUTPUT'})`;
+    } else if (step.op === 'serial' && step.text !== undefined) {
+      onSerial?.(`[${comp.refDes} Serial] ${step.text}`);
+      label = `Serial.println("${step.text}")`;
+    } else if (step.op === 'if_read' && step.pin) {
+      const pId = resolvePinForBoard(step.pin, comp.kind);
+      const v = inputPinVoltages?.[pId] ?? 0;
+      const isHigh = v > 1.8;
+      const branch = isHigh === Boolean(step.value) ? step.thenSteps : step.elseSteps;
+      for (const bStep of branch ?? []) {
+        if (bStep.op === 'write' && bStep.pin) {
+          const bpId = resolvePinForBoard(bStep.pin, comp.kind);
+          rt.pinOutputs[bpId] = Boolean(bStep.value);
+        } else if (bStep.op === 'pwm' && bStep.pin) {
+          const bpId = resolvePinForBoard(bStep.pin, comp.kind);
+          const val = bStep.pwmValue ?? 0;
+          rt.pinOutputs[bpId] = val > 0;
+          rt.pinPwm = rt.pinPwm ?? {};
+          rt.pinPwm[bpId] = val;
+        } else if (bStep.op === 'serial' && bStep.text !== undefined) {
+          onSerial?.(`[${comp.refDes} Serial] ${bStep.text}`);
+        }
+      }
+      label = `if (digitalRead(${pId}) == ${step.value ? 'HIGH' : 'LOW'})`;
+    } else if (step.op === 'delay' && step.ms) {
+      label = `delay(${step.ms}ms)`;
+    }
+  }
+
+  const driven: DrivenPin[] = Object.entries(rt.pinOutputs).map(([pinId, high]) => {
+    const pwm = rt.pinPwm?.[pinId];
+    const voltage = pwm !== undefined ? (logicV * pwm) / 255 : high ? logicV : 0;
+    return {
+      componentId: comp.id,
+      pinId,
+      voltage,
+      impedanceOhms: 35,
+    };
+  });
+
+  return { driven, pinStates: { ...rt.pinOutputs }, label };
+}

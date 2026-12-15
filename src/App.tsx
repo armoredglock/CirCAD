@@ -84,6 +84,7 @@ import {
   compileSketch,
   createSketchRuntime,
   getDefaultSketchForBoard,
+  stepSketchOneStatement,
   stepSketchRuntime,
   type SketchRuntime,
 } from './engine/sketchRunner';
@@ -810,6 +811,170 @@ export function App() {
       }),
     }));
   }, [project, nets]);
+
+  const handleAutoLayoutBreadboard = useCallback(() => {
+    if (!project) return;
+    const bb = project.components.find(
+      (c) => c.kind === 'breadboard' || c.kind === 'breadboard_half' || c.kind === 'breadboard_mini'
+    );
+    if (!bb) {
+      setStatusNotice('Place a Breadboard on the canvas first to auto-layout parts.');
+      window.setTimeout(() => setStatusNotice(null), 2600);
+      return;
+    }
+    const placeableKinds = new Set<ComponentKind>([
+      'resistor',
+      'led',
+      'rgb_led',
+      'capacitor',
+      'diode',
+      'zener_diode',
+      'button',
+      'button_4pin',
+      'slide_switch',
+      'toggle_switch',
+      'potentiometer',
+      'timer_555',
+      'clock_gen',
+    ]);
+    let slot = 0;
+    updateComponents((comps) =>
+      comps.map((c) => {
+        if (!placeableKinds.has(c.kind)) return c;
+        const col = slot % 4;
+        const row = Math.floor(slot / 4);
+        slot++;
+        return {
+          ...c,
+          x: bb.x + 2 + col * 6,
+          y: bb.y + 3 + row * 4,
+        };
+      })
+    );
+    setStatusNotice(`Auto-placed ${slot} component(s) onto ${bb.refDes}`);
+    window.setTimeout(() => setStatusNotice(null), 2400);
+  }, [project]);
+
+  const handleStepSimulation = useCallback(() => {
+    const proj = projectRef.current;
+    if (!proj) return;
+    const currentNets = extractNetlist(proj.components, proj.wires);
+    const pinToNet = buildPinToNetMap(currentNets);
+    const drivenPins: DrivenPin[] = [];
+    const mcuPins: Record<string, Record<string, boolean>> = {};
+    const stepLabels: string[] = [];
+    const newSerialLines: string[] = [];
+
+    for (const comp of proj.components) {
+      if (COMPONENT_LIBRARY[comp.kind].category !== 'MCU') continue;
+      const fwFiles = getProjectFirmwareFiles(proj);
+      const assignedFw =
+        fwFiles.find((f) => f.boardId === comp.id) ??
+        fwFiles.find((f) => f.id === comp.props.firmwareFileId) ??
+        fwFiles[0];
+      let rt = sketchRuntimesRef.current.get(comp.id);
+      if (!rt) {
+        rt = createSketchRuntime(assignedFw.code, assignedFw.language);
+        sketchRuntimesRef.current.set(comp.id, rt);
+      }
+      const inputVoltages: Record<string, number> = {};
+      for (const pin of COMPONENT_LIBRARY[comp.kind].pins) {
+        const netName = pinToNet.get(`${comp.id}:${pin.id}`);
+        if (netName && simRef.current.netVoltages[netName] !== undefined) {
+          inputVoltages[pin.id] = simRef.current.netVoltages[netName];
+        }
+      }
+      const res = stepSketchOneStatement(
+        rt,
+        comp,
+        (line) => newSerialLines.push(line),
+        inputVoltages
+      );
+      drivenPins.push(...res.driven);
+      mcuPins[comp.id] = res.pinStates;
+      stepLabels.push(`${comp.refDes}: ${res.label}`);
+    }
+
+    const solved = solveCircuit(proj.components, currentNets, drivenPins, transientStateRef.current, 0.04);
+    transientStateRef.current = solved.nextTransientState;
+    const stepMsg = stepLabels.length > 0 ? `[step] ${stepLabels.join(' | ')}` : '[step] Circuit solved';
+    const nextSerial = [...simRef.current.serialOutput, ...newSerialLines, stepMsg].slice(-80);
+    const nextSnap: SimulationSnapshot = {
+      ...simRef.current,
+      running: false,
+      simTimeMs: simRef.current.simTimeMs + 40,
+      cycles: simRef.current.cycles + 1,
+      netVoltages: solved.netVoltages,
+      pinVoltages: solved.pinVoltages,
+      ledBrightness: solved.ledBrightness,
+      blownComponents: solved.blownComponents,
+      rgbColors: solved.rgbColors,
+      servoAngles: solved.servoAngles,
+      buzzerActive: solved.buzzerActive,
+      motorSpeed: solved.motorSpeed,
+      sevenSegMask: solved.sevenSegMask,
+      displayPowered: solved.displayPowered,
+      componentCurrentsMa: solved.componentCurrentsMa,
+      componentPowerMw: solved.componentPowerMw,
+      mcuPins,
+      serialOutput: nextSerial,
+    };
+    simRef.current = nextSnap;
+    setSim(nextSnap);
+    setStatusNotice(stepLabels[0] ? `Step: ${stepLabels[0]}` : 'Stepped 1 cycle');
+    window.setTimeout(() => setStatusNotice(null), 2000);
+  }, []);
+
+  const handleConnectUsbBoard = useCallback(async () => {
+    const navSerial = (navigator as unknown as {
+      serial?: {
+        requestPort: () => Promise<{
+          open: (opts: { baudRate: number }) => Promise<void>;
+          readable?: ReadableStream<Uint8Array>;
+        }>;
+      };
+    }).serial;
+
+    if (!navSerial) {
+      setStatusNotice('WebSerial unavailable here — export .ino/.py from firmware/ to flash via Arduino IDE or esptool.');
+      window.setTimeout(() => setStatusNotice(null), 4000);
+      return;
+    }
+    try {
+      const port = await navSerial.requestPort();
+      await port.open({ baudRate: 9600 });
+      setSim((s) => ({
+        ...s,
+        serialOutput: [...s.serialOutput, '[usb] Connected to physical USB board at 9600 baud'].slice(-80),
+      }));
+      if (port.readable) {
+        const reader = port.readable.getReader();
+        const decoder = new TextDecoder();
+        void (async () => {
+          try {
+            while (true) {
+              const { value, done } = await reader.read();
+              if (done) break;
+              if (value) {
+                const text = decoder.decode(value).trim();
+                if (text) {
+                  setSim((s) => ({
+                    ...s,
+                    serialOutput: [...s.serialOutput, `[usb] ${text}`].slice(-80),
+                  }));
+                }
+              }
+            }
+          } catch {
+            // port closed
+          }
+        })();
+      }
+    } catch {
+      setStatusNotice('USB board selection cancelled.');
+      window.setTimeout(() => setStatusNotice(null), 2200);
+    }
+  }, []);
 
   const pushUndoSnapshot = useCallback(() => {
     const curr = projectRef.current;
@@ -3090,6 +3255,16 @@ export function App() {
               >
                 <span>Auto-Colorize Wires by Net</span>
               </button>
+              <button
+                className="cad-menu-action"
+                disabled={!project || project.components.length === 0}
+                onClick={() => {
+                  handleAutoLayoutBreadboard();
+                  setOpenMenu(null);
+                }}
+              >
+                <span>Auto-Place Parts on Breadboard</span>
+              </button>
               <div className="cad-menu-sep" />
               <button
                 className="cad-menu-action"
@@ -3547,6 +3722,22 @@ export function App() {
           >
             {sim.running ? <Pause size={13} /> : <Play size={13} />}
             {sim.running ? 'Stop' : 'Simulate'}
+          </button>
+          {!sim.running && (
+            <button
+              className="cad-tbtn"
+              onClick={handleStepSimulation}
+              title="Step One Firmware Instruction"
+            >
+              Step
+            </button>
+          )}
+          <button
+            className="cad-tbtn"
+            onClick={() => void handleConnectUsbBoard()}
+            title="Connect Physical USB Board (WebSerial)"
+          >
+            USB
           </button>
           <button className="cad-tbtn" onClick={resetSimulation} title="Reset Simulation">
             <RotateCw size={13} />
@@ -4482,7 +4673,12 @@ export function App() {
                 <div className="cad-dock-header">
                   <span>Oscilloscope &amp; Logic</span>
                 </div>
-                <LogicScope history={sim.logicHistory} analogHistory={analogHistory} />
+                <LogicScope
+                  history={sim.logicHistory}
+                  analogHistory={analogHistory}
+                  serialOutput={sim.serialOutput}
+                  nets={nets}
+                />
               </div>
             </div>
           </section>

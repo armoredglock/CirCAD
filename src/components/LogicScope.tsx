@@ -1,13 +1,21 @@
 import React from 'react';
+import type { Net } from '../types/eda';
 
 interface LogicScopeProps {
   history: Array<{ t: number; pins: Record<string, boolean> }>;
   analogHistory?: Array<{ t: number; voltages: Record<string, number> }>;
+  serialOutput?: string[];
+  nets?: Net[];
 }
 
 const CHANNEL_COLORS = ['#3b82f6', '#10b981', '#a855f7', '#f59e0b'];
 
-export const LogicScope: React.FC<LogicScopeProps> = ({ history, analogHistory = [] }) => {
+export const LogicScope: React.FC<LogicScopeProps> = ({
+  history,
+  analogHistory = [],
+  serialOutput = [],
+  nets = [],
+}) => {
   const hasDigital = history.length >= 2;
   const hasAnalog = analogHistory.length >= 2 && Object.keys(analogHistory[analogHistory.length - 1].voltages).length > 0;
 
@@ -150,6 +158,43 @@ export const LogicScope: React.FC<LogicScopeProps> = ({ history, analogHistory =
           </svg>
         );
       })}
+
+      {(() => {
+        const hasI2c = nets.some((n) => n.pins.some((p) => /(SDA|SCL)/i.test(p.pinName)));
+        const hasSpi = nets.some((n) => n.pins.some((p) => /(SCK|MOSI|MISO)/i.test(p.pinName)));
+        const lastSerial = [...serialOutput].reverse().find((l) => !l.startsWith('[sim]') && !l.startsWith('[compiler]'));
+        if (!hasI2c && !hasSpi && !lastSerial) return null;
+        return (
+          <div
+            style={{
+              marginTop: 3,
+              paddingTop: 3,
+              borderTop: '1px solid var(--border-subtle)',
+              fontSize: 'calc(10px * var(--ui-font-scale, 1))',
+              color: 'var(--text-dim)',
+              display: 'flex',
+              flexWrap: 'wrap',
+              gap: 8,
+            }}
+          >
+            {lastSerial && (
+              <span>
+                <strong style={{ color: '#3b82f6' }}>UART:</strong> {lastSerial.replace(/^\[[^\]]+\]\s*/, '').slice(0, 42)}
+              </span>
+            )}
+            {hasI2c && (
+              <span>
+                <strong style={{ color: '#10b981' }}>I2C:</strong> SDA/SCL Active
+              </span>
+            )}
+            {hasSpi && (
+              <span>
+                <strong style={{ color: '#f59e0b' }}>SPI:</strong> SCK/MOSI Active
+              </span>
+            )}
+          </div>
+        );
+      })()}
     </div>
   );
 };
