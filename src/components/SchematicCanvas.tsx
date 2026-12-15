@@ -1822,41 +1822,45 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
 
     const hitComp = hitTestComponent(g.x, g.y);
     if (hitComp) {
+      if (sim.running) {
+        if (hitComp.kind === 'button' || hitComp.kind === 'button_4pin') {
+          setPressedButtonId(hitComp.id);
+          onToggleButton(hitComp.id, true);
+          return;
+        }
+        if (hitComp.kind === 'slide_switch' || hitComp.kind === 'toggle_switch') {
+          onToggleSwitch?.(hitComp.id);
+          return;
+        }
+        if (hitComp.kind === 'keypad_4x4') {
+          const def = COMPONENT_LIBRARY[hitComp.kind];
+          const rx = exact.x * GRID_PX;
+          const ry = exact.y * GRID_PX;
+          const px = hitComp.x * GRID_PX;
+          const py = hitComp.y * GRID_PX;
+          const pw = def.width * GRID_PX;
+          const ph = def.height * GRID_PX;
+          const gridX = px + 36;
+          const gridY = py + 16;
+          const gridW = pw - 48;
+          const gridH = ph - 32;
+          if (rx >= gridX && rx <= gridX + gridW && ry >= gridY && ry <= gridY + gridH) {
+            const col = Math.min(3, Math.max(0, Math.floor(((rx - gridX) / gridW) * 4)));
+            const row = Math.min(3, Math.max(0, Math.floor(((ry - gridY) / gridH) * 4)));
+            setPressedKeypadId(hitComp.id);
+            onKeypadPress?.(hitComp.id, { row, col });
+            return;
+          }
+        }
+        return;
+      }
+
       if (selectedIds.length > 1 && selectedIds.includes(hitComp.id)) {
         onDragStartSnapshot?.();
         setDraggingSelection({ lastGrid: g });
         return;
       }
       onSelect(hitComp.id);
-      if ((hitComp.kind === 'button' || hitComp.kind === 'button_4pin') && sim.running) {
-        setPressedButtonId(hitComp.id);
-        onToggleButton(hitComp.id, true);
-        return;
-      }
-      if ((hitComp.kind === 'slide_switch' || hitComp.kind === 'toggle_switch') && sim.running) {
-        onToggleSwitch?.(hitComp.id);
-        return;
-      }
-      if (hitComp.kind === 'keypad_4x4' && sim.running) {
-        const def = COMPONENT_LIBRARY[hitComp.kind];
-        const rx = exact.x * GRID_PX;
-        const ry = exact.y * GRID_PX;
-        const px = hitComp.x * GRID_PX;
-        const py = hitComp.y * GRID_PX;
-        const pw = def.width * GRID_PX;
-        const ph = def.height * GRID_PX;
-        const gridX = px + 36;
-        const gridY = py + 16;
-        const gridW = pw - 48;
-        const gridH = ph - 32;
-        if (rx >= gridX && rx <= gridX + gridW && ry >= gridY && ry <= gridY + gridH) {
-          const col = Math.min(3, Math.max(0, Math.floor(((rx - gridX) / gridW) * 4)));
-          const row = Math.min(3, Math.max(0, Math.floor(((ry - gridY) / gridH) * 4)));
-          setPressedKeypadId(hitComp.id);
-          onKeypadPress?.(hitComp.id, { row, col });
-          return;
-        }
-      }
       onDragStartSnapshot?.();
       setDraggingComp({
         id: hitComp.id,

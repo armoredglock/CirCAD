@@ -3376,8 +3376,8 @@ export function App() {
                 background: '#3b82f6',
                 color: '#ffffff',
                 border: 'none',
-                borderRadius: 999,
-                padding: '3px 12px',
+                borderRadius: 'var(--ui-radius, 3px)',
+                padding: '3px 10px',
                 fontSize: 'calc(11.5px * var(--ui-font-scale, 1))',
                 fontWeight: 600,
                 cursor: updateProgress ? 'wait' : 'pointer',
@@ -3399,48 +3399,62 @@ export function App() {
 
       {/* Top Toolbar */}
       <div className="cad-toolbar">
+        {/* Fixed Left Controls (Home, Save, Undo, Redo) */}
+        <div
+          style={{
+            flexShrink: 0,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 4,
+            paddingRight: 6,
+            borderRight: '1px solid var(--border)',
+          }}
+        >
+          <button className="cad-tbtn" style={{ padding: '0 7px' }} onClick={handleCloseToStartPage} title="Home">
+            <Folder size={13} /> Home
+          </button>
+          <button className="cad-tbtn" style={{ padding: '0 7px' }} onClick={handleSaveProject} title="Save (Ctrl+S)">
+            <Save size={13} /> Save
+          </button>
+          <button
+            className="cad-tbtn"
+            style={{ padding: '0 6px' }}
+            disabled={undoStack.length === 0}
+            onClick={handleUndo}
+            title="Undo (Ctrl+Z)"
+          >
+            <Undo2 size={13} />
+          </button>
+          <button
+            className="cad-tbtn"
+            style={{ padding: '0 6px' }}
+            disabled={redoStack.length === 0}
+            onClick={handleRedo}
+            title="Redo (Ctrl+Y)"
+          >
+            <Redo2 size={13} />
+          </button>
+        </div>
+
         <div
           style={{
             flex: 1,
             minWidth: 0,
             display: 'flex',
             alignItems: 'center',
-            gap: 5,
+            gap: 4,
             overflowX: 'auto',
             overflowY: 'hidden',
           }}
         >
-        <button className="cad-tbtn" onClick={handleCloseToStartPage}>
-          <Folder size={13} /> Home
-        </button>
-        <button className="cad-tbtn" onClick={handleSaveProject}>
-          <Save size={13} /> Save
-        </button>
-        <div className="cad-sep" />
         <button
           className="cad-tbtn"
-          disabled={undoStack.length === 0}
-          onClick={handleUndo}
-          title="Undo (Ctrl+Z)"
-        >
-          <Undo2 size={13} />
-        </button>
-        <button
-          className="cad-tbtn"
-          disabled={redoStack.length === 0}
-          onClick={handleRedo}
-          title="Redo (Ctrl+Y)"
-        >
-          <Redo2 size={13} />
-        </button>
-        <div className="cad-sep" />
-        <button
-          className="cad-tbtn"
+          style={{ padding: '0 7px' }}
           onClick={() => {
             setPdfTitle(project.name);
             setExportModalOpen(true);
           }}
-          title="Export Project (PDF or Gerber)"
+          title="Export Project (PDF, Gerber, SPICE, KiCad)"
         >
           <Download size={13} /> Export
         </button>
@@ -3455,7 +3469,7 @@ export function App() {
             }}
             title="Add Components & Breadboards with Placement Assistant"
           >
-            <Plus size={13} /> Add Component
+            <Plus size={13} /> Parts
           </button>
           {taskbarPartsOpen && (
             <div
@@ -3568,11 +3582,12 @@ export function App() {
         <ThemedSelect
           style={{
             height: 26,
-            minWidth: 165,
+            minWidth: 126,
+            maxWidth: 148,
             background: 'var(--bg-toolbar)',
           }}
           value=""
-          placeholder="+ Add Board..."
+          placeholder="+ Board..."
           title="Quick Add Board"
           searchable
           onChange={(val) => {
@@ -3607,10 +3622,11 @@ export function App() {
         {viewMode === 'schematic' && (
           <button
             className={`cad-tbtn ${schematicStyle === 'ieee' ? 'active' : ''}`}
+            style={{ padding: '0 7px' }}
             onClick={() => setSchematicStyle((s) => (s === 'realistic' ? 'ieee' : 'realistic'))}
             title="Toggle Tinkercad-style IEEE Engineering Schematic Sheet"
           >
-            <FileCode2 size={13} /> {schematicStyle === 'ieee' ? 'IEEE Sheet' : 'Schematic View'}
+            <FileCode2 size={13} /> {schematicStyle === 'ieee' ? 'IEEE' : 'Sheet'}
           </button>
         )}
 
@@ -3675,9 +3691,10 @@ export function App() {
           </>
         )}
 
-        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
+        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
           <button
             className="cad-tbtn"
+            style={{ padding: '0 7px' }}
             onClick={() => setGridStyle((s) => (s === 'checks' ? 'dots' : 'checks'))}
             title="Switch Drawspace Grid (Checks / Dotted Matrix)"
           >
@@ -3685,13 +3702,15 @@ export function App() {
           </button>
           <button
             className={`cad-tbtn ${showNodeVoltages ? 'active' : ''}`}
+            style={{ padding: '0 7px' }}
             onClick={() => setShowNodeVoltages((v) => !v)}
             title="Show live node voltages on schematic pins"
           >
-            <Activity size={13} /> Voltages
+            <Activity size={13} /> Volt
           </button>
           <button
             className="cad-tbtn"
+            style={{ padding: '0 7px' }}
             onClick={() => setCalcOpen(true)}
             title="Engineering Calculators (Ohm's Law, LED Resistor, Voltage Divider, RC)"
           >
@@ -3699,20 +3718,11 @@ export function App() {
           </button>
           <button
             className={`cad-tbtn ${meterOpen ? 'active' : ''}`}
+            style={{ padding: '0 7px' }}
             onClick={() => setMeterOpen(true)}
             title="Bench Multimeter (Voltage, Current, Continuity)"
           >
             Meter
-          </button>
-          <button
-            className="cad-tbtn"
-            onClick={() => {
-              setCmdQuery('');
-              setCmdPaletteOpen(true);
-            }}
-            title="Command Palette (Ctrl+Shift+P)"
-          >
-            ⌘
           </button>
         </div>
         </div>
@@ -4000,8 +4010,8 @@ export function App() {
               }}
             >
             <div className="cad-dock-header" style={{ justifyContent: 'space-between' }}>
-              <span>EXPLORER</span>
-              <div style={{ display: 'flex', gap: 3 }}>
+              <span>Project Explorer</span>
+              <div style={{ display: 'flex', gap: 2 }}>
                 <button
                   className="cad-tbtn"
                   style={{ height: 22, padding: '0 6px' }}
@@ -4087,11 +4097,12 @@ export function App() {
                     return (
                       <div key={sh.id} style={{ marginBottom: 6, paddingLeft: 2 }}>
                         <div
+                          className="cad-tree-sheet-head"
                           style={{
                             padding: '2px 6px',
                             fontSize: 'calc(11.5px * var(--ui-font-scale, 1))',
                             fontWeight: 600,
-                            color: isShActive ? 'var(--accent)' : 'var(--text-dim)',
+                            color: isShActive ? 'var(--text-bright)' : 'var(--text-dim)',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'space-between',
@@ -4126,7 +4137,7 @@ export function App() {
                             </button>
                           )}
                           {!isRenamingSh && (
-                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 2, flexShrink: 0 }}>
+                            <div className="cad-tree-actions" style={{ flexShrink: 0 }}>
                               <button
                                 title="Rename Design & Files"
                                 style={{ background: 'none', border: 'none', color: 'var(--text-dim)', cursor: 'pointer', padding: 2 }}
@@ -4155,8 +4166,8 @@ export function App() {
                             }}
                           >
                             <button
-                              className={`cad-tab ${isShActive && viewMode === 'schematic' ? 'active' : ''}`}
-                              style={{ width: '100%', justifyContent: 'flex-start', borderRadius: 4, marginBottom: 1 }}
+                              className={`cad-tree-row ${isShActive && viewMode === 'schematic' ? 'active' : ''}`}
+                              style={{ justifyContent: 'flex-start', marginBottom: 1 }}
                               onClick={() => handleSwitchSheet(sh.id, 'schematic')}
                               onDoubleClick={() => setRenamingItem({ type: 'sheet', id: sh.id, value: sh.name })}
                               onContextMenu={(e) => {
@@ -4167,8 +4178,8 @@ export function App() {
                               <Cpu size={13} style={{ flexShrink: 0, color: '#38bdf8' }} /> {sh.name}.sch
                             </button>
                             <button
-                              className={`cad-tab ${isShActive && viewMode === 'pcb' ? 'active' : ''}`}
-                              style={{ width: '100%', justifyContent: 'flex-start', borderRadius: 4, marginBottom: 1 }}
+                              className={`cad-tree-row ${isShActive && viewMode === 'pcb' ? 'active' : ''}`}
+                              style={{ justifyContent: 'flex-start', marginBottom: 1 }}
                               onClick={() => handleSwitchSheet(sh.id, 'pcb')}
                               onDoubleClick={() => setRenamingItem({ type: 'sheet', id: sh.id, value: sh.name })}
                               onContextMenu={(e) => {
@@ -4189,7 +4200,7 @@ export function App() {
                                 return (
                                   <div
                                     key={f.id}
-                                    style={{ display: 'flex', alignItems: 'center', gap: 2, marginBottom: 1 }}
+                                    className="cad-tree-group"
                                     onContextMenu={(e) => {
                                       e.preventDefault();
                                       setExplorerMenu({ x: e.clientX, y: e.clientY, type: 'fw', id: f.id });
@@ -4211,8 +4222,8 @@ export function App() {
                                     ) : (
                                       <>
                                         <button
-                                          className={`cad-tab ${isActive ? 'active' : ''}`}
-                                          style={{ flex: 1, justifyContent: 'space-between', borderRadius: 4, minWidth: 0 }}
+                                          className={`cad-tree-row ${isActive ? 'active' : ''}`}
+                                          style={{ flex: 1, minWidth: 0 }}
                                           onClick={() => {
                                             if (!isShActive) handleSwitchSheet(sh.id, 'code');
                                             setActiveFirmwareId(f.id);
@@ -4229,22 +4240,24 @@ export function App() {
                                             </span>
                                           )}
                                         </button>
-                                        <button
-                                          title="Rename Code File"
-                                          style={{ background: 'none', border: 'none', color: 'var(--text-dim)', cursor: 'pointer', padding: 2 }}
-                                          onClick={() => setRenamingItem({ type: 'fw', id: f.id, value: f.name })}
-                                        >
-                                          <Pencil size={11} />
-                                        </button>
-                                        {shFwList.length > 1 && (
+                                        <div className="cad-tree-actions">
                                           <button
-                                            title="Delete Code File"
+                                            title="Rename Code File"
                                             style={{ background: 'none', border: 'none', color: 'var(--text-dim)', cursor: 'pointer', padding: 2 }}
-                                            onClick={() => handleDeleteFirmware(f.id)}
+                                            onClick={() => setRenamingItem({ type: 'fw', id: f.id, value: f.name })}
                                           >
-                                            <Trash2 size={11} />
+                                            <Pencil size={11} />
                                           </button>
-                                        )}
+                                          {shFwList.length > 1 && (
+                                            <button
+                                              title="Delete Code File"
+                                              style={{ background: 'none', border: 'none', color: 'var(--text-dim)', cursor: 'pointer', padding: 2 }}
+                                              onClick={() => handleDeleteFirmware(f.id)}
+                                            >
+                                              <Trash2 size={11} />
+                                            </button>
+                                          )}
+                                        </div>
                                       </>
                                     )}
                                   </div>
@@ -4465,7 +4478,7 @@ export function App() {
                 }}
               >
                 {pcb3D ? (
-                  <Pcb3DView pcb={project.pcb} theme={theme} />
+                  <Pcb3DView pcb={project.pcb} sim={sim} nets={nets} theme={theme} />
                 ) : (
                   <PcbCanvas
                     board={project.pcb.board}

@@ -367,14 +367,75 @@ app.whenReady().then(() => {
           reject(new Error('Timeout'));
         });
       });
+    const fetchText = (url) =>
+      new Promise((resolve, reject) => {
+        const https = require('https');
+        const req = https.get(
+          url,
+          {
+            headers: {
+              'User-Agent': 'CirCAD-App',
+              Accept: 'application/atom+xml, application/xml, text/html',
+            },
+            timeout: 8000,
+          },
+          (res) => {
+            if (res.statusCode && res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+              fetchText(res.headers.location).then(resolve, reject);
+              return;
+            }
+            let body = '';
+            res.on('data', (chunk) => (body += chunk));
+            res.on('end', () => {
+              if (res.statusCode && res.statusCode >= 200 && res.statusCode < 300) {
+                resolve(body);
+              } else {
+                reject(new Error(`GitHub ${res.statusCode}`));
+              }
+            });
+          }
+        );
+        req.on('error', reject);
+        req.on('timeout', () => {
+          req.destroy();
+          reject(new Error('Timeout'));
+        });
+      });
+
     try {
       let release = null;
       try {
         release = await fetchJson(`https://api.github.com/repos/${cleanRepo}/releases/latest`);
       } catch {
-        const list = await fetchJson(`https://api.github.com/repos/${cleanRepo}/releases?per_page=5`);
-        if (Array.isArray(list)) {
-          release = list.find((r) => !r.draft) || null;
+        // Fallback to public GitHub releases Atom feed (no 60/hr API rate limit)
+        const atom = await fetchText(`https://github.com/${cleanRepo}/releases.atom`);
+        const entryMatch = /<entry>([\s\S]*?)<\/entry>/i.exec(atom);
+        if (entryMatch) {
+          const entry = entryMatch[1];
+          const tagMatch = /releases\/tag\/([^"<\s]+)/i.exec(entry);
+          const titleMatch = /<title>([^<]+)<\/title>/i.exec(entry);
+          if (tagMatch) {
+            const tag = tagMatch[1];
+            const ver = tag.replace(/^v/i, '');
+            const fileName =
+              process.platform === 'win32'
+                ? `CirCAD-${ver}-win-x64-Setup.exe`
+                : process.platform === 'darwin'
+                ? `CirCAD-${ver}-mac-x64.dmg`
+                : `CirCAD-${ver}-linux-x64.AppImage`;
+            release = {
+              tag_name: tag,
+              name: titleMatch ? titleMatch[1] : tag,
+              html_url: `https://github.com/${cleanRepo}/releases/tag/${tag}`,
+              body: '',
+              assets: [
+                {
+                  name: fileName,
+                  browser_download_url: `https://github.com/${cleanRepo}/releases/download/${tag}/${fileName}`,
+                },
+              ],
+            };
+          }
         }
       }
       if (!release) {
