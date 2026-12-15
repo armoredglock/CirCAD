@@ -1,7 +1,7 @@
 {
   "name": "circad",
   "private": true,
-  "version": "1.0.3",
+  "version": "2.0.0",
   "description": "Cross-platform PCB design, schematic capture, and multi-MCU circuit simulator",
   "author": "CirCAD <support@circad.dev>",
   "type": "module",
@@ -36,8 +36,18 @@
     ],
     "win": {
       "target": [
-        { "target": "nsis", "arch": ["x64"] },
-        { "target": "zip", "arch": ["x64"] }
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
       ],
       "artifactName": "CirCAD-${version}-win-${arch}-Setup.${ext}",
       "icon": "build/icon.ico"
@@ -49,9 +59,24 @@
     },
     "linux": {
       "target": [
-        { "target": "AppImage", "arch": ["x64"] },
-        { "target": "deb", "arch": ["x64"] },
-        { "target": "tar.gz", "arch": ["x64"] }
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "tar.gz",
+          "arch": [
+            "x64"
+          ]
+        }
       ],
       "maintainer": "CirCAD <support@circad.dev>",
       "category": "Science;Engineering;Electronics",
@@ -60,8 +85,20 @@
     },
     "mac": {
       "target": [
-        { "target": "dmg", "arch": ["x64", "arm64"] },
-        { "target": "zip", "arch": ["x64", "arm64"] }
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
       ],
       "category": "public.app-category.developer-tools",
       "artifactName": "CirCAD-${version}-mac-${arch}.${ext}",

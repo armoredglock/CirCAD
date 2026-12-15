@@ -15,7 +15,7 @@
 </div>
 
 <p align="center">
-  <img src="docs/circad-workspace.jpg" alt="CirCAD Workspace — Dual ESP32 Simulation" width="100%" />
+  <img src="docs/circad-ui.png" alt="CirCAD v2.0.0 — Precision CAD Studio" width="100%" />
 </p>
 
 ---
@@ -55,6 +55,7 @@ CirCAD checks `armoredglock/CirCAD` on startup (and via **Settings → GitHub Up
 
 | Action | Shortcut |
 | --- | --- |
+| Start / Pause Simulation | `F5` |
 | Select / Exit Wire Mode | `V` / `Esc` |
 | Wire Tool | `W` |
 | Lasso Select | `L` |

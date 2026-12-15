@@ -2330,7 +2330,7 @@ export function App() {
             />
             <div>
               <div style={{ fontSize: 'calc(15.5px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-bright)' }}>
-                CirCAD v1.0.3
+                CirCAD v2.0.0
               </div>
               <div style={{ fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginTop: 2 }}>
                 Desktop Schematic Capture, PCB Layout &amp; Multi-MCU Circuit Simulator
