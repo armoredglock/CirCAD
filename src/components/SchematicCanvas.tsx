@@ -1397,8 +1397,9 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
 
     // Live node voltage badges with collision-free placement
     if ((showNodeVoltages || tool === 'probe') && sim.pinVoltages) {
-      ctx.font = 'bold 9px "JetBrains Mono", Consolas, monospace';
+      ctx.font = 'bold 12px "JetBrains Mono", Consolas, monospace';
       ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
       const seenPts = new Set<string>();
       const placedBoxes: Array<{ x: number; y: number; w: number; h: number }> = [];
       const overlaps = (ax: number, ay: number, aw: number, ah: number) =>
@@ -1406,16 +1407,16 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
           (b) => ax < b.x + b.w && ax + aw > b.x && ay < b.y + b.h && ay + ah > b.y
         );
       const candidates = [
-        [0, -14],
-        [0, 14],
-        [0, -29],
-        [0, 29],
-        [26, -14],
-        [-26, -14],
-        [26, 14],
-        [-26, 14],
-        [0, -44],
-        [0, 44],
+        [0, -17],
+        [0, 17],
+        [0, -37],
+        [0, 37],
+        [34, -17],
+        [-34, -17],
+        [34, 17],
+        [-34, 17],
+        [0, -57],
+        [0, 57],
       ];
 
       for (const comp of components) {
@@ -1432,11 +1433,11 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
           const pinX = pos.x * GRID_PX;
           const pinY = pos.y * GRID_PX;
           const txt = `${v.toFixed(2)}V`;
-          const bw = ctx.measureText(txt).width + 8;
-          const bh = 13;
+          const bw = ctx.measureText(txt).width + 12;
+          const bh = 19;
 
           let bx = pinX;
-          let by = pinY - 14;
+          let by = pinY - 17;
           for (const [ox, oy] of candidates) {
             const tx = pinX + ox;
             const ty = pinY + oy;
@@ -1470,10 +1471,11 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
           ctx.roundRect(bx - bw / 2, by - bh / 2, bw, bh, 3);
           ctx.fill();
           ctx.stroke();
-          ctx.fillStyle = isDark ? (v > 2.0 ? '#93c5fd' : '#cbd5e1') : v > 2.0 ? '#1d4ed8' : '#475569';
-          ctx.fillText(txt, bx, by + 3);
+          ctx.fillStyle = isDark ? (v > 2.0 ? '#bfdbfe' : '#f1f5f9') : v > 2.0 ? '#1d4ed8' : '#1e293b';
+          ctx.fillText(txt, bx, by + 0.5);
         }
       }
+      ctx.textBaseline = 'alphabetic';
     }
 
     // Magnetic pin snap target ring (world space)
