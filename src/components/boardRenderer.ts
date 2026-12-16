@@ -982,6 +982,60 @@ export function drawMcuBoardDiagram(
     ctx.font = 'bold 8px Consolas, monospace';
     ctx.textAlign = 'center';
     ctx.fillText(`MKR 1010`, cx, cy + 56);
+  } else if (kind === 'flight_controller_f4') {
+    // 30.5x30.5mm Matte-Black / Gold F405 Drone Flight Controller Stack
+    ctx.fillStyle = '#111827';
+    ctx.strokeStyle = isSelected ? selStroke : '#eab308';
+    ctx.lineWidth = isSelected ? 2.4 : 1.6;
+    ctx.beginPath();
+    ctx.roundRect(px + 8, py + 6, pw - 16, ph - 12, 8);
+    ctx.fill();
+    ctx.stroke();
+
+    // 4 Corner M3 vibration grommet mounting holes
+    for (const [mx, my] of [
+      [px + 20, py + 18],
+      [px + pw - 20, py + 18],
+      [px + 20, py + ph - 18],
+      [px + pw - 20, py + ph - 18],
+    ]) {
+      ctx.fillStyle = '#eab308';
+      ctx.beginPath();
+      ctx.arc(mx, my, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(mx, my, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // USB-C port at bottom
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(cx - 14, py + ph - 16, 28, 12);
+
+    // STM32F405 LQFP-64 IC in center
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(cx - 22, cy - 22, 44, 44);
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(cx - 22, cy - 22, 44, 44);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = 'bold 8px Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('STM32F405', cx, cy + 3);
+
+    // Forward flight direction arrow
+    ctx.fillStyle = '#eab308';
+    ctx.beginPath();
+    ctx.moveTo(cx, py + 16);
+    ctx.lineTo(cx - 7, py + 28);
+    ctx.lineTo(cx + 7, py + 28);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 9px Consolas, monospace';
+    ctx.fillText(`F405 FC · ${refDes}`, cx, cy + 40);
   } else {
     // Fallback realistic MCU board artwork
     ctx.fillStyle = '#0f4c5c';

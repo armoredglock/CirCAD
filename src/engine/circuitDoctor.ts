@@ -41,6 +41,7 @@ const THREE_THREE_VOLT_MCUS = new Set([
   'arduino_nano_esp32',
   'seeed_xiao_esp32c3',
   'arduino_mkr_wifi1010',
+  'flight_controller_f4',
 ]);
 
 export function runCircuitDoctor(

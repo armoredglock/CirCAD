@@ -35,6 +35,7 @@ export type ComponentKind =
   | 'arduino_nano_esp32'
   | 'seeed_xiao_esp32c3'
   | 'arduino_mkr_wifi1010'
+  | 'flight_controller_f4'
   // Passives & Semiconductors (TinyCAD)
   | 'resistor'
   | 'capacitor'
@@ -66,6 +67,7 @@ export type ComponentKind =
   | 'servo'
   | 'dc_motor'
   | 'esc_bldc'
+  | 'bldc_motor'
   | 'stepper_motor'
   | 'seven_seg'
   | 'lcd_16x2'
@@ -123,12 +125,15 @@ export type ComponentKind =
   | 'ina219_current'
   | 'vl53l0x_tof'
   | 'lora_sx1278'
+  | 'rc_receiver_ibus'
+  | 'fpv_vtx_58g'
   // Power & Prototyping
   | 'vcc'
   | 'gnd'
   | 'battery_9v'
   | 'lipo_3s'
   | 'buck_lm2596'
+  | 'pdb_drone'
   | 'breadboard'
   | 'breadboard_half'
   | 'breadboard_mini';

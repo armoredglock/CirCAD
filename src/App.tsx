@@ -168,6 +168,7 @@ const COMPONENT_GROUPS: Array<{ label: string; items: ComponentKind[] }> = [
       'stm32_bluepill',
       'stm32_blackpill',
       'stm32_nucleo',
+      'flight_controller_f4',
       'bbc_microbit',
       'attiny85',
     ],
@@ -213,6 +214,7 @@ const COMPONENT_GROUPS: Array<{ label: string; items: ComponentKind[] }> = [
       'servo',
       'dc_motor',
       'esc_bldc',
+      'bldc_motor',
       'stepper_motor',
       'solenoid',
       'vibration_motor',
@@ -270,7 +272,26 @@ const COMPONENT_GROUPS: Array<{ label: string; items: ComponentKind[] }> = [
   },
   {
     label: 'Power & Prototyping',
-    items: ['vcc', 'gnd', 'battery_9v', 'lipo_3s', 'buck_lm2596', 'breadboard', 'breadboard_half', 'breadboard_mini'],
+    items: ['vcc', 'gnd', 'battery_9v', 'lipo_3s', 'buck_lm2596', 'pdb_drone', 'breadboard', 'breadboard_half', 'breadboard_mini'],
+  },
+  {
+    label: 'Drone & Flight',
+    items: [
+      'flight_controller_f4',
+      'pdb_drone',
+      'lipo_3s',
+      'esc_bldc',
+      'bldc_motor',
+      'rc_receiver_ibus',
+      'fpv_vtx_58g',
+      'gps_neo6m',
+      'mpu6050',
+      'imu_bno055',
+      'bmp280',
+      'vl53l0x_tof',
+      'ina219_current',
+      'lora_sx1278',
+    ],
   },
 ];
 
@@ -351,6 +372,11 @@ const COMPONENT_ALIASES: Partial<Record<ComponentKind, string>> = {
   ina219_current: 'ina219 i2c current voltage power shunt sensor',
   vl53l0x_tof: 'vl53l0x laser time of flight tof distance lidar i2c',
   lora_sx1278: 'lora sx1278 ra-02 433mhz long range spi radio',
+  flight_controller_f4: 'f405 stm32 drone flight controller betaflight ardupilot fc',
+  bldc_motor: 'brushless dc motor 2300kv drone quadcopter propeller 3-phase',
+  pdb_drone: 'pdb power distribution board 4-in-1 5v 12v bec drone',
+  rc_receiver_ibus: 'rc receiver elrs sbus ibus flysky radio throttle quadcopter',
+  fpv_vtx_58g: 'fpv camera 5.8ghz vtx video transmitter smartaudio drone',
 };
 
 function getPlacementHint(kind: ComponentKind): string {

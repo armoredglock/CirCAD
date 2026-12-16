@@ -147,6 +147,34 @@ export function solveCircuit(
       if (inP >= 0 && outP >= 0) {
         sources.push({ netIdx: outP, voltage: Number(comp.props.outputV ?? 5.0), rOhms: 0.5 });
       }
+    } else if (comp.kind === 'pdb_drone') {
+      const vbat = getNet(comp.id, 'VBAT');
+      const gnd = getNet(comp.id, 'GND');
+      const v5 = getNet(comp.id, '5V');
+      const v12 = getNet(comp.id, '12V');
+      if (vbat >= 0 && v5 >= 0) sources.push({ netIdx: v5, voltage: Number(comp.props.bec5v ?? 5.0), rOhms: 0.5 });
+      if (vbat >= 0 && v12 >= 0) sources.push({ netIdx: v12, voltage: Number(comp.props.bec12v ?? 12.0), rOhms: 0.5 });
+      if (gnd >= 0) sources.push({ netIdx: gnd, voltage: 0, rOhms: 0.01 });
+    } else if (comp.kind === 'rc_receiver_ibus') {
+      const vcc = getNet(comp.id, 'VCC');
+      const gnd = getNet(comp.id, 'GND');
+      if (gnd >= 0) sources.push({ netIdx: gnd, voltage: 0, rOhms: 0.05 });
+      if (vcc >= 0) {
+        const ch = [
+          ['CH1', Number(comp.props.rollPct ?? 50)],
+          ['CH2', Number(comp.props.pitchPct ?? 50)],
+          ['CH3', Number(comp.props.throttlePct ?? 45)],
+          ['CH4', Number(comp.props.yawPct ?? 50)],
+          ['SBUS', Number(comp.props.throttlePct ?? 45)],
+        ] as const;
+        for (const [pinId, pct] of ch) {
+          const idx = getNet(comp.id, pinId);
+          if (idx >= 0) {
+            const pwmV = 0.5 + (Math.max(0, Math.min(100, pct)) / 100) * 4.0;
+            sources.push({ netIdx: idx, voltage: pwmV, rOhms: 50 });
+          }
+        }
+      }
     } else if (comp.kind === 'esc_bldc') {
       const vbat = getNet(comp.id, 'VBAT');
       const bec = getNet(comp.id, 'BEC');
@@ -166,7 +194,8 @@ export function solveCircuit(
       comp.kind === 'arduino_due' ||
       comp.kind === 'arduino_nano_esp32' ||
       comp.kind === 'seeed_xiao_esp32c3' ||
-      comp.kind === 'arduino_mkr_wifi1010'
+      comp.kind === 'arduino_mkr_wifi1010' ||
+      comp.kind === 'flight_controller_f4'
     ) {
       const gnd = getNet(comp.id, 'GND1');
       const v5 = getNet(comp.id, '5V');
@@ -712,6 +741,25 @@ export function solveCircuit(
         stampResistor(getNet(comp.id, 'VIN+'), getNet(comp.id, 'VIN-'), 0.1);
       } else if (comp.kind === 'buck_lm2596') {
         stampResistor(getNet(comp.id, 'IN+'), getNet(comp.id, 'IN-'), 450);
+      } else if (comp.kind === 'pdb_drone') {
+        const vbat = getNet(comp.id, 'VBAT');
+        const gnd = getNet(comp.id, 'GND');
+        const egnd = getNet(comp.id, 'EGND');
+        if (gnd >= 0 && egnd >= 0) stampResistor(gnd, egnd, 0.02);
+        for (const escPin of ['ESC1', 'ESC2', 'ESC3', 'ESC4']) {
+          const enet = getNet(comp.id, escPin);
+          if (vbat >= 0 && enet >= 0) stampResistor(vbat, enet, 0.02);
+        }
+      } else if (comp.kind === 'bldc_motor') {
+        const a = getNet(comp.id, 'A');
+        const b = getNet(comp.id, 'B');
+        const c = getNet(comp.id, 'C');
+        if (a >= 0 && b >= 0) stampResistor(a, b, 12);
+        if (b >= 0 && c >= 0) stampResistor(b, c, 12);
+      } else if (comp.kind === 'rc_receiver_ibus') {
+        stampResistor(getNet(comp.id, 'VCC'), getNet(comp.id, 'GND'), 1000);
+      } else if (comp.kind === 'fpv_vtx_58g') {
+        stampResistor(getNet(comp.id, 'VCC'), getNet(comp.id, 'GND'), 28);
       } else if (comp.kind === 'solenoid') {
         stampResistor(getNet(comp.id, '+'), getNet(comp.id, '-'), 18);
       } else if (comp.kind === 'fan_dc') {
@@ -778,6 +826,7 @@ export function solveCircuit(
   const componentCurrentsMa: Record<string, number> = {};
   const componentPowerMw: Record<string, number> = {};
   const pinVoltages: Record<string, number> = {};
+  const escPhaseNetV = new Map<number, number>();
   const nextTransientState: TransientState = {
     capVoltages: {},
     indCurrents: {},
@@ -891,6 +940,10 @@ export function solveCircuit(
       pinVoltages[`${comp.id}:A`] = phaseV;
       pinVoltages[`${comp.id}:B`] = phaseV;
       pinVoltages[`${comp.id}:C`] = phaseV;
+      for (const p of ['A', 'B', 'C']) {
+        const nIdx = getNet(comp.id, p);
+        if (nIdx >= 0) escPhaseNetV.set(nIdx, Math.max(escPhaseNetV.get(nIdx) ?? 0, phaseV));
+      }
     } else if (comp.kind === 'fuse') {
       const v1 = getNet(comp.id, '1') >= 0 ? voltages[getNet(comp.id, '1')] : 0;
       const v2 = getNet(comp.id, '2') >= 0 ? voltages[getNet(comp.id, '2')] : 0;
@@ -982,6 +1035,34 @@ export function solveCircuit(
       const vcc = vccNet >= 0 ? voltages[vccNet] : 0;
       const gnd = gndNet >= 0 ? voltages[gndNet] : 0;
       displayPowered[comp.id] = vcc - gnd >= 2.8;
+    }
+  }
+
+  // Propagate ESC 3-phase drive to connected BLDC motors & compute VTX telemetry
+  for (const comp of components) {
+    if (comp.kind === 'bldc_motor') {
+      const nA = getNet(comp.id, 'A');
+      const nB = getNet(comp.id, 'B');
+      const nC = getNet(comp.id, 'C');
+      const phaseV = Math.max(
+        escPhaseNetV.get(nA) ?? (nA >= 0 ? Math.abs(voltages[nA]) : 0),
+        escPhaseNetV.get(nB) ?? (nB >= 0 ? Math.abs(voltages[nB]) : 0),
+        escPhaseNetV.get(nC) ?? (nC >= 0 ? Math.abs(voltages[nC]) : 0)
+      );
+      const kv = Number(comp.props.kvRating ?? 2300);
+      const rpm = phaseV > 0.5 ? Math.round(phaseV * kv * 0.65) : 0;
+      const iMa = phaseV > 0.5 ? Number((phaseV * 180).toFixed(1)) : 0;
+      motorSpeed[comp.id] = rpm;
+      componentCurrentsMa[comp.id] = iMa;
+      componentPowerMw[comp.id] = Number((phaseV * iMa).toFixed(1));
+    } else if (comp.kind === 'fpv_vtx_58g') {
+      const vcc = getNet(comp.id, 'VCC') >= 0 ? voltages[getNet(comp.id, 'VCC')] : 0;
+      const gnd = getNet(comp.id, 'GND') >= 0 ? voltages[getNet(comp.id, 'GND')] : 0;
+      const diff = vcc - gnd;
+      displayPowered[comp.id] = diff >= 4.5;
+      const iMa = diff >= 4.5 ? (diff / 28) * 1000 : 0;
+      componentCurrentsMa[comp.id] = Number(iMa.toFixed(1));
+      componentPowerMw[comp.id] = Number(Math.abs(diff * iMa).toFixed(1));
     }
   }
 

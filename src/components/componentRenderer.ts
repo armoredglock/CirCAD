@@ -771,6 +771,140 @@ export function drawRealisticComponent(
     return true;
   }
 
+  if (comp.kind === 'bldc_motor') {
+    const rpm = comp.id ? sim.motorSpeed[comp.id] ?? 0 : 0;
+    const r = Math.min(pw, ph) * 0.36;
+    // Copper stator & gunmetal bell housing
+    ctx.fillStyle = '#1e293b';
+    ctx.strokeStyle = rpm > 0 ? '#38bdf8' : '#64748b';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(cx + 6, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = '#d97706';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(cx + 6, cy, r * 0.66, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Animated 2-blade quadcopter propeller
+    const angle = rpm > 0 ? ((sim.simTimeMs * 0.015 * Math.min(rpm, 18000)) / 1000) % (Math.PI * 2) : 0.4;
+    ctx.save();
+    ctx.translate(cx + 6, cy);
+    ctx.rotate(angle);
+    ctx.fillStyle = rpm > 0 ? 'rgba(56, 189, 248, 0.72)' : 'rgba(148, 163, 184, 0.8)';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, r * 1.25, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Aluminum prop nut
+    ctx.fillStyle = '#e2e8f0';
+    ctx.beginPath();
+    ctx.arc(cx + 6, cy, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = labelCol;
+    ctx.font = '700 9.5px "JetBrains Mono", Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(rpm > 0 ? `${rpm} RPM` : `${comp.refDes} 2300KV`, cx + 6, py + ph + 10);
+    return true;
+  }
+
+  if (comp.kind === 'pdb_drone') {
+    ctx.fillStyle = '#0f172a';
+    ctx.strokeStyle = '#eab308';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(px + 8, py + 8, pw - 16, ph - 16, 5);
+    ctx.fill();
+    ctx.stroke();
+
+    // Heavy copper bus bars
+    ctx.fillStyle = '#b45309';
+    ctx.fillRect(px + 22, py + 24, pw - 44, 10);
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(px + 22, py + ph - 34, pw - 44, 10);
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 9.5px "JetBrains Mono", Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('DRONE PDB', cx, cy - 2);
+    ctx.fillStyle = '#eab308';
+    ctx.font = '600 8.5px "JetBrains Mono", Consolas, monospace';
+    ctx.fillText('4x ESC · 5V/12V', cx, cy + 12);
+    return true;
+  }
+
+  if (comp.kind === 'rc_receiver_ibus') {
+    ctx.fillStyle = '#1e293b';
+    ctx.strokeStyle = '#22c55e';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(px + 6, py + 6, pw - 12, ph - 12, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Dual diversity antennas on top
+    ctx.strokeStyle = '#eab308';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(px + 18, py + 6);
+    ctx.lineTo(px + 12, py - 8);
+    ctx.moveTo(px + pw - 18, py + 6);
+    ctx.lineTo(px + pw - 12, py - 8);
+    ctx.stroke();
+
+    ctx.fillStyle = '#22c55e';
+    ctx.beginPath();
+    ctx.arc(px + 16, py + 16, 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 9px "JetBrains Mono", Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('ELRS/SBUS RX', cx, cy + 4);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '600 8px "JetBrains Mono", Consolas, monospace';
+    ctx.fillText(`THR ${comp.props.throttlePct ?? 45}%`, cx, cy + 18);
+    return true;
+  }
+
+  if (comp.kind === 'fpv_vtx_58g') {
+    const on = comp.id ? sim.displayPowered[comp.id] : false;
+    ctx.fillStyle = '#18181b';
+    ctx.strokeStyle = on ? '#f97316' : '#64748b';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(px + 6, py + 6, pw - 12, ph - 12, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Camera lens
+    ctx.fillStyle = '#0f172a';
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(px + 24, cy, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = on ? '#38bdf8' : '#1e293b';
+    ctx.beginPath();
+    ctx.arc(px + 24, cy, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 8.5px "JetBrains Mono", Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('5.8G VTX', cx + 14, cy - 2);
+    ctx.fillStyle = on ? '#f97316' : '#94a3b8';
+    ctx.font = '600 8px "JetBrains Mono", Consolas, monospace';
+    ctx.fillText(`${comp.props.powerMw ?? 200}mW`, cx + 14, cy + 12);
+    return true;
+  }
+
   if (comp.kind === 'ultrasonic') {
     // Blue HC-SR04 PCB
     ctx.fillStyle = '#1d4ed8';

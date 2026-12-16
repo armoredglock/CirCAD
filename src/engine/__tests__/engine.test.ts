@@ -232,4 +232,26 @@ describe('CircuitForge Core Engines', () => {
     expect(solved.motorSpeed['esc1']).toBeGreaterThan(10000);
     expect(solved.pinVoltages['esc1:A']).toBeGreaterThan(10.0);
   });
+
+  it('simulates full drone power & propulsion chain (3S LiPo -> PDB -> RC RX -> ESC -> BLDC Motor)', () => {
+    const components: SchematicComponent[] = [
+      { id: 'bat', refDes: 'BAT1', kind: 'lipo_3s', x: 0, y: 0, rotation: 0, props: { voltage: 11.1, capacityMah: 2200 } },
+      { id: 'pdb', refDes: 'PDB1', kind: 'pdb_drone', x: 10, y: 0, rotation: 0, props: { bec5v: 5, bec12v: 12 } },
+      { id: 'rx', refDes: 'RX1', kind: 'rc_receiver_ibus', x: 10, y: 10, rotation: 0, props: { throttlePct: 60 } },
+      { id: 'esc', refDes: 'ESC1', kind: 'esc_bldc', x: 20, y: 0, rotation: 0, props: { maxAmps: 30, becVoltage: 5, kvRating: 2300 } },
+      { id: 'mot', refDes: 'M1', kind: 'bldc_motor', x: 30, y: 0, rotation: 0, props: { kvRating: 2300 } },
+    ];
+    const nets = [
+      { name: 'VBAT', pins: [{ componentId: 'bat', refDes: 'BAT1', pinId: '+', pinName: 'VBAT+' }, { componentId: 'pdb', refDes: 'PDB1', pinId: 'VBAT', pinName: 'BAT+' }] },
+      { name: 'GND', pins: [{ componentId: 'bat', refDes: 'BAT1', pinId: '-', pinName: 'GND-' }, { componentId: 'pdb', refDes: 'PDB1', pinId: 'GND', pinName: 'BAT-' }, { componentId: 'pdb', refDes: 'PDB1', pinId: 'EGND', pinName: 'ESC_GND' }, { componentId: 'rx', refDes: 'RX1', pinId: 'GND', pinName: 'GND' }, { componentId: 'esc', refDes: 'ESC1', pinId: 'GND', pinName: 'GND' }] },
+      { name: '5V_BEC', pins: [{ componentId: 'pdb', refDes: 'PDB1', pinId: '5V', pinName: '5V_BEC' }, { componentId: 'rx', refDes: 'RX1', pinId: 'VCC', pinName: '5V' }] },
+      { name: 'ESC1_PWR', pins: [{ componentId: 'pdb', refDes: 'PDB1', pinId: 'ESC1', pinName: 'ESC1+' }, { componentId: 'esc', refDes: 'ESC1', pinId: 'VBAT', pinName: 'VBAT+' }] },
+      { name: 'THR', pins: [{ componentId: 'rx', refDes: 'RX1', pinId: 'CH3', pinName: 'CH3_THR' }, { componentId: 'esc', refDes: 'ESC1', pinId: 'SIG', pinName: 'PWM' }] },
+      { name: 'PH_A', pins: [{ componentId: 'esc', refDes: 'ESC1', pinId: 'A', pinName: 'PH_A' }, { componentId: 'mot', refDes: 'M1', pinId: 'A', pinName: 'PH_A' }] },
+    ];
+    const solved = solveCircuit(components, nets, []);
+    expect(solved.pinVoltages['pdb:5V']).toBeCloseTo(5.0, 1);
+    expect(solved.motorSpeed['esc']).toBeGreaterThan(8000);
+    expect(solved.motorSpeed['mot']).toBeGreaterThan(8000);
+  });
 });
