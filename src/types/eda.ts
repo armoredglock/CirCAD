@@ -134,6 +134,7 @@ export type ComponentKind =
   | 'lipo_3s'
   | 'buck_lm2596'
   | 'pdb_drone'
+  | 'net_label'
   | 'breadboard'
   | 'breadboard_half'
   | 'breadboard_mini';

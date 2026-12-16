@@ -113,6 +113,24 @@ export function extractNetlist(components: SchematicComponent[], wires: Wire[]):
     }
   });
 
+  // Named Net Labels (wireless bus connections sharing the same label)
+  const compById = new Map(components.map((c) => [c.id, c]));
+  const netLabelMap = new Map<string, number>();
+  pinNodes.forEach((pn, idx) => {
+    if (pn.kind !== 'net_label') return;
+    const comp = compById.get(pn.componentId);
+    const label = String(comp?.props.netLabel ?? comp?.refDes ?? '')
+      .trim()
+      .toUpperCase();
+    if (!label) return;
+    const prev = netLabelMap.get(label);
+    if (prev !== undefined) {
+      uf.union(prev, idx);
+    } else {
+      netLabelMap.set(label, idx);
+    }
+  });
+
   // Connect pins to wires they touch
   pinNodes.forEach((pn, pIdx) => {
     wires.forEach((w, wIdx) => {

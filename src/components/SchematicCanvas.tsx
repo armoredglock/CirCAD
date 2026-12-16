@@ -74,6 +74,7 @@ interface SchematicCanvasProps {
   showGrid?: boolean;
   gridStyle?: 'dots' | 'checks';
   showNodeVoltages?: boolean;
+  showHeatmap?: boolean;
   theme?: 'light' | 'dark';
   board?: { widthMm: number; heightMm: number };
   onPinProbe?: (label: string, voltage: number | undefined, netName?: string) => void;
@@ -139,6 +140,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
   showGrid = true,
   gridStyle = 'checks',
   showNodeVoltages = false,
+  showHeatmap = false,
   theme = 'light',
   board,
   onPinProbe,
@@ -1360,6 +1362,44 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
         }
       }
 
+      if (showHeatmap && !ghost && comp.id) {
+        const iMa = Math.abs(sim.componentCurrentsMa?.[comp.id] ?? 0);
+        const pMw = Math.abs(sim.componentPowerMw?.[comp.id] ?? 0);
+        if (iMa > 0.05 || pMw > 0.1) {
+          const hotColor =
+            iMa >= 250 || pMw >= 500
+              ? 'rgba(239, 68, 68, 0.28)'
+              : iMa >= 15 || pMw >= 40
+              ? 'rgba(245, 158, 11, 0.24)'
+              : 'rgba(56, 189, 248, 0.20)';
+          const borderCol =
+            iMa >= 250 || pMw >= 500
+              ? '#ef4444'
+              : iMa >= 15 || pMw >= 40
+              ? '#f59e0b'
+              : '#38bdf8';
+          ctx.fillStyle = hotColor;
+          ctx.strokeStyle = borderCol;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.roundRect(px - 3, py - 3, pw + 6, ph + 6, 5);
+          ctx.fill();
+          ctx.stroke();
+
+          const heatTxt = `${iMa >= 1000 ? `${(iMa / 1000).toFixed(2)}A` : `${iMa.toFixed(1)}mA`} · ${pMw >= 1000 ? `${(pMw / 1000).toFixed(2)}W` : `${pMw.toFixed(0)}mW`}`;
+          ctx.font = 'bold 10px "JetBrains Mono", Consolas, monospace';
+          const hw = ctx.measureText(heatTxt).width + 10;
+          ctx.fillStyle = isDark ? 'rgba(15, 23, 42, 0.94)' : 'rgba(255, 255, 255, 0.95)';
+          ctx.beginPath();
+          ctx.roundRect(cx - hw / 2, py - 21, hw, 15, 3);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = borderCol;
+          ctx.textAlign = 'center';
+          ctx.fillText(heatTxt, cx, py - 10.5);
+        }
+      }
+
       const customName = typeof comp.props.customName === 'string' ? comp.props.customName.trim() : '';
       if (customName && !ghost) {
         const hasBottomPins = def.pins.some((p) => {
@@ -1747,6 +1787,7 @@ export const SchematicCanvas: React.FC<SchematicCanvasProps> = ({
     showGrid,
     gridStyle,
     showNodeVoltages,
+    showHeatmap,
     theme,
     board,
     measureRange,

@@ -254,4 +254,24 @@ describe('CircuitForge Core Engines', () => {
     expect(solved.motorSpeed['esc']).toBeGreaterThan(8000);
     expect(solved.motorSpeed['mot']).toBeGreaterThan(8000);
   });
+
+  it('merges nets wirelessly when two Net Labels share the same name', () => {
+    const components: SchematicComponent[] = [
+      { id: 'v1', refDes: 'VCC', kind: 'vcc', x: 0, y: 0, rotation: 0, props: { voltage: 5 } },
+      { id: 'n1', refDes: 'NET1', kind: 'net_label', x: 4, y: 0, rotation: 0, props: { netLabel: 'BUS_5V' } },
+      { id: 'n2', refDes: 'NET2', kind: 'net_label', x: 20, y: 0, rotation: 0, props: { netLabel: 'bus_5v' } },
+      { id: 'r1', refDes: 'R1', kind: 'resistor', x: 24, y: 0, rotation: 0, props: { resistanceOhms: 1000 } },
+      { id: 'g1', refDes: 'GND', kind: 'gnd', x: 30, y: 0, rotation: 0, props: {} },
+    ];
+    // VCC(1,2)->NET1(4,1), NET2(20,1)->R1.1(24,1), R1.2(28,1)->GND(31,0)
+    const wires = [
+      { id: 'w1', points: [{ x: 1, y: 2 }, { x: 4, y: 1 }] },
+      { id: 'w2', points: [{ x: 20, y: 1 }, { x: 24, y: 1 }] },
+      { id: 'w3', points: [{ x: 28, y: 1 }, { x: 31, y: 0 }] },
+    ];
+    const nets = extractNetlist(components, wires);
+    const solved = solveCircuit(components, nets, []);
+    expect(solved.pinVoltages['r1:1']).toBeCloseTo(5.0, 1);
+    expect(solved.componentCurrentsMa['r1']).toBeCloseTo(5.0, 1);
+  });
 });

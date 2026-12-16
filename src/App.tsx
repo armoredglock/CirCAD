@@ -22,6 +22,7 @@ import {
   Gauge,
   GitBranch,
   Grid,
+  Flame,
   Lasso,
   Layers,
   ListChecks,
@@ -272,7 +273,7 @@ const COMPONENT_GROUPS: Array<{ label: string; items: ComponentKind[] }> = [
   },
   {
     label: 'Power & Prototyping',
-    items: ['vcc', 'gnd', 'battery_9v', 'lipo_3s', 'buck_lm2596', 'pdb_drone', 'breadboard', 'breadboard_half', 'breadboard_mini'],
+    items: ['vcc', 'gnd', 'battery_9v', 'lipo_3s', 'buck_lm2596', 'pdb_drone', 'net_label', 'breadboard', 'breadboard_half', 'breadboard_mini'],
   },
   {
     label: 'Drone & Flight',
@@ -291,6 +292,7 @@ const COMPONENT_GROUPS: Array<{ label: string; items: ComponentKind[] }> = [
       'vl53l0x_tof',
       'ina219_current',
       'lora_sx1278',
+      'net_label',
     ],
   },
 ];
@@ -377,6 +379,7 @@ const COMPONENT_ALIASES: Partial<Record<ComponentKind, string>> = {
   pdb_drone: 'pdb power distribution board 4-in-1 5v 12v bec drone',
   rc_receiver_ibus: 'rc receiver elrs sbus ibus flysky radio throttle quadcopter',
   fpv_vtx_58g: 'fpv camera 5.8ghz vtx video transmitter smartaudio drone',
+  net_label: 'net label wireless bus tag sda scl tx rx vcc gnd global',
 };
 
 function getPlacementHint(kind: ComponentKind): string {
@@ -427,6 +430,8 @@ export function App() {
   // Resizable panes, Theme & Pro Tools
   const [bottomDockHeight, setBottomDockHeight] = useState<number>(150);
   const [showNodeVoltages, setShowNodeVoltages] = useState<boolean>(false);
+  const [showHeatmap, setShowHeatmap] = useState<boolean>(false);
+  const [serialMode, setSerialMode] = useState<'log' | 'plotter'>('log');
   const [pinnedProbes, setPinnedProbes] = useState<Array<{ label: string; netName?: string; lastV?: number; trigger?: 'none' | 'high' | 'low' }>>([]);
   const pinnedProbesRef = useRef(pinnedProbes);
   pinnedProbesRef.current = pinnedProbes;
@@ -2669,7 +2674,7 @@ export function App() {
             />
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 'calc(16px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-bright)' }}>
-                CirCAD v2.0.1
+                CirCAD v2.0.2
               </div>
               <div style={{ fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginTop: 2 }}>
                 Schematic Capture, Multi-MCU Simulation &amp; Dual-Layer PCB Studio
@@ -3868,6 +3873,14 @@ export function App() {
             <Activity size={13} /> Volt
           </button>
           <button
+            className={`cad-tbtn ${showHeatmap ? 'active' : ''}`}
+            style={{ padding: '0 7px' }}
+            onClick={() => setShowHeatmap((v) => !v)}
+            title="Live Current & Power Heatmap on active components"
+          >
+            <Flame size={13} /> Heat
+          </button>
+          <button
             className="cad-tbtn"
             style={{ padding: '0 7px' }}
             onClick={() => setCalcOpen(true)}
@@ -4608,6 +4621,7 @@ export function App() {
                   showGrid={showGrid}
                   gridStyle={gridStyle}
                   showNodeVoltages={showNodeVoltages}
+                  showHeatmap={showHeatmap}
                   theme={theme}
                   board={project.pcb.board}
                   nets={nets}
@@ -4629,6 +4643,63 @@ export function App() {
                   sheetName={activeSheet.name}
                 />
               </div>
+              {(() => {
+                const droneParts = project.components.filter((c) =>
+                  ['flight_controller_f4', 'esc_bldc', 'bldc_motor', 'pdb_drone', 'lipo_3s'].includes(c.kind)
+                );
+                if (droneParts.length === 0) return null;
+                const motors = project.components.filter((c) => c.kind === 'bldc_motor' || c.kind === 'esc_bldc');
+                const lipo = project.components.find((c) => c.kind === 'lipo_3s');
+                const rx = project.components.find((c) => c.kind === 'rc_receiver_ibus');
+                const totalMa = Object.values(sim.componentCurrentsMa).reduce((a, b) => a + Math.abs(b), 0);
+                const totalMw = Object.values(sim.componentPowerMw).reduce((a, b) => a + Math.abs(b), 0);
+                const capMah = Number(lipo?.props.capacityMah ?? 2200);
+                const flightMin = totalMa > 5 ? ((capMah / totalMa) * 60 * 0.8) : 0;
+                return (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      left: 34,
+                      bottom: 14,
+                      zIndex: 18,
+                      width: 224,
+                      padding: '8px 10px',
+                      borderRadius: 'var(--ui-radius, 3px)',
+                      background: 'var(--bg-header)',
+                      border: '1px solid var(--border)',
+                      boxShadow: '0 6px 18px rgba(0,0,0,0.28)',
+                      fontSize: 'calc(11px * var(--ui-font-scale, 1))',
+                      pointerEvents: 'auto',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6, fontWeight: 700, color: 'var(--text-bright)' }}>
+                      <span>DRONE FLIGHT TELEMETRY</span>
+                      <span style={{ fontSize: 10, color: sim.running ? '#22c55e' : 'var(--text-dim)', fontFamily: 'var(--mono)' }}>
+                        {sim.running ? 'ARMED' : 'IDLE'}
+                      </span>
+                    </div>
+                    {motors.slice(0, 4).map((m) => {
+                      const rpm = sim.motorSpeed[m.id] ?? 0;
+                      const pct = Math.min(100, Math.round((rpm / 18000) * 100));
+                      return (
+                        <div key={m.id} style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4, fontFamily: 'var(--mono)', fontSize: 10 }}>
+                          <span style={{ width: 34, color: 'var(--text-dim)' }}>{m.refDes}</span>
+                          <div style={{ flex: 1, height: 6, background: 'var(--bg-dock)', borderRadius: 2, overflow: 'hidden' }}>
+                            <div style={{ width: `${pct}%`, height: '100%', background: pct > 75 ? '#f59e0b' : '#38bdf8' }} />
+                          </div>
+                          <span style={{ width: 52, textAlign: 'right', color: 'var(--text-bright)' }}>{rpm}</span>
+                        </div>
+                      );
+                    })}
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4, marginTop: 6, paddingTop: 6, borderTop: '1px solid var(--border-subtle)', fontFamily: 'var(--mono)', fontSize: 10 }}>
+                      <div>Draw: <strong style={{ color: 'var(--text-bright)' }}>{(totalMa / 1000).toFixed(2)}A</strong></div>
+                      <div>Power: <strong style={{ color: 'var(--text-bright)' }}>{(totalMw / 1000).toFixed(1)}W</strong></div>
+                      <div>Est. Flight: <strong style={{ color: '#22c55e' }}>{flightMin > 0 ? `${flightMin.toFixed(1)}m` : '--'}</strong></div>
+                      <div>Throttle: <strong style={{ color: '#38bdf8' }}>{rx ? `${rx.props.throttlePct ?? 45}%` : '--'}</strong></div>
+                    </div>
+                  </div>
+                );
+              })()}
               <div
                 style={{
                   position: 'absolute',
@@ -4778,6 +4849,22 @@ export function App() {
                     <span style={{ fontFamily: 'var(--mono)', fontWeight: 400, fontSize: 'calc(10.5px * var(--ui-font-scale, 1))' }}>
                       {sim.simTimeMs}ms · {sim.cycles.toLocaleString()} cyc
                     </span>
+                    <div className="cad-segmented" style={{ height: 18 }}>
+                      <button
+                        className={serialMode === 'log' ? 'active' : ''}
+                        style={{ height: 16, padding: '0 6px', fontSize: 'calc(10px * var(--ui-font-scale, 1))' }}
+                        onClick={() => setSerialMode('log')}
+                      >
+                        Log
+                      </button>
+                      <button
+                        className={serialMode === 'plotter' ? 'active' : ''}
+                        style={{ height: 16, padding: '0 6px', fontSize: 'calc(10px * var(--ui-font-scale, 1))' }}
+                        onClick={() => setSerialMode('plotter')}
+                      >
+                        Plotter
+                      </button>
+                    </div>
                     {sim.serialOutput.length > 0 && (
                       <button
                         className="cad-tbtn"
@@ -4796,7 +4883,53 @@ export function App() {
                   </div>
                 </div>
                 <div className="cad-mono-log">
-                  {sim.serialOutput.length === 0 ? (
+                  {serialMode === 'plotter' ? (() => {
+                    const samples: number[][] = [];
+                    for (const line of sim.serialOutput) {
+                      const clean = line.replace(/^\[[^\]]+\]\s*/, '');
+                      const nums = clean.match(/-?\d+(?:\.\d+)?/g)?.map(Number).filter((v) => Number.isFinite(v));
+                      if (nums && nums.length > 0) samples.push(nums.slice(0, 4));
+                    }
+                    if (samples.length < 2) {
+                      return (
+                        <span style={{ color: 'var(--text-dim)' }}>
+                          Serial Plotter waiting for numeric Serial.println() data (e.g. &quot;120&quot; or &quot;120, 240&quot;)...
+                        </span>
+                      );
+                    }
+                    const chCount = Math.max(...samples.map((s) => s.length));
+                    const flat = samples.flat();
+                    const minV = Math.min(...flat);
+                    const maxV = Math.max(...flat, minV + 1);
+                    const colors = ['#38bdf8', '#22c55e', '#f59e0b', '#f43f5e'];
+                    const W = 420;
+                    const H = 82;
+                    return (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 10, color: 'var(--text-dim)', fontFamily: 'var(--mono)' }}>
+                          <span>Min: {minV.toFixed(1)} · Max: {maxV.toFixed(1)}</span>
+                          <span style={{ display: 'flex', gap: 8 }}>
+                            {Array.from({ length: chCount }, (_, c) => (
+                              <span key={c} style={{ color: colors[c % colors.length] }}>CH{c + 1}</span>
+                            ))}
+                          </span>
+                        </div>
+                        <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 76, background: 'var(--bg-dock)', borderRadius: 2 }}>
+                          {Array.from({ length: chCount }, (_, ch) => {
+                            const pts = samples
+                              .map((row, idx) => {
+                                const val = row[ch] ?? row[0] ?? 0;
+                                const x = (idx / Math.max(1, samples.length - 1)) * (W - 8) + 4;
+                                const y = H - 6 - ((val - minV) / (maxV - minV)) * (H - 12);
+                                return `${x.toFixed(1)},${y.toFixed(1)}`;
+                              })
+                              .join(' ');
+                            return <polyline key={ch} fill="none" stroke={colors[ch % colors.length]} strokeWidth="1.8" points={pts} />;
+                          })}
+                        </svg>
+                      </div>
+                    );
+                  })() : sim.serialOutput.length === 0 ? (
                     <span style={{ color: 'var(--text-dim)' }}>
                       Click + to add parts, click any pin to wire, or press Simulate.
                     </span>
@@ -5181,6 +5314,30 @@ export function App() {
                       <td>Part</td>
                       <td>{COMPONENT_LIBRARY[selectedComp.kind].name}</td>
                     </tr>
+                    {selectedComp.kind === 'net_label' && (
+                      <tr>
+                        <td>Net Label</td>
+                        <td>
+                          <input
+                            type="text"
+                            className="cad-input"
+                            style={{ height: 22 }}
+                            placeholder="e.g. SDA, SCL, TX1"
+                            value={String(selectedComp.props.netLabel ?? 'BUS_1')}
+                            onChange={(e) => {
+                              const val = e.target.value.toUpperCase();
+                              updateComponents((comps) =>
+                                comps.map((c) =>
+                                  c.id === selectedComp.id
+                                    ? { ...c, props: { ...c.props, netLabel: val } }
+                                    : c
+                                )
+                              );
+                            }}
+                          />
+                        </td>
+                      </tr>
+                    )}
                     {selectedComp.kind === 'resistor' && (
                       <>
                         <tr>
@@ -7676,6 +7833,7 @@ export function App() {
           { label: pcb3D ? 'Switch to 2D PCB Layout' : 'Open 3D Isometric PCB View', hint: 'PCB', run: () => { setViewMode('pcb'); setPcb3D((v) => !v); } },
           { label: 'Auto-Route Unrouted PCB Nets', hint: `${ratsnest.length} nets`, run: () => { setViewMode('pcb'); handleAutoRoutePcb(); } },
           { label: 'Auto-Colorize Wires by Net', hint: 'Schematic', run: handleAutoColorizeWires },
+          { label: showHeatmap ? 'Hide Current & Power Heatmap' : 'Show Current & Power Heatmap', hint: 'View', run: () => setShowHeatmap((v) => !v) },
           { label: 'Auto-Place Parts on Breadboard', hint: 'Schematic', run: handleAutoLayoutBreadboard },
           { label: 'Open User Guide & Feature Reference', hint: 'Help', run: () => setGuideOpen(true) },
           { label: 'Open Bench Multimeter (V / mA / Ω)', hint: 'Instrument', run: () => setMeterOpen(true) },

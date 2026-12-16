@@ -3260,6 +3260,18 @@ export const COMPONENT_LIBRARY: Record<ComponentKind, ComponentDef> = {
     ],
     footprint: { name: 'VTX_58G_Mod', widthMm: 26, heightMm: 20, pads: makeHeaderPads(['VCC', 'GND', 'VID', 'SA'], 0, -2.54) },
   },
+
+  net_label: {
+    kind: 'net_label',
+    name: 'Net Label (Bus Tag)',
+    category: 'Power',
+    prefix: 'NET',
+    width: 3,
+    height: 2,
+    defaultProps: { netLabel: 'BUS_1' },
+    pins: [{ id: 'PIN', name: 'NET', dx: 0, dy: 1, side: 'left', direction: 'passive' }],
+    footprint: { name: 'Net_Label_Virtual', widthMm: 2, heightMm: 2, pads: [] },
+  },
 };
 
 export function rotateLocalPoint(

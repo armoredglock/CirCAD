@@ -905,6 +905,28 @@ export function drawRealisticComponent(
     return true;
   }
 
+  if (comp.kind === 'net_label') {
+    const lbl = String(comp.props.netLabel ?? comp.refDes ?? 'BUS').trim() || 'BUS';
+    ctx.fillStyle = isDark ? '#0f172a' : '#f0f9ff';
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(px + 2, cy);
+    ctx.lineTo(px + 12, py + 8);
+    ctx.lineTo(px + pw - 4, py + 8);
+    ctx.lineTo(px + pw - 4, py + ph - 8);
+    ctx.lineTo(px + 12, py + ph - 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = isDark ? '#7dd3fc' : '#0369a1';
+    ctx.font = '700 10px "JetBrains Mono", Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(lbl, cx + 4, cy + 3.5);
+    return true;
+  }
+
   if (comp.kind === 'ultrasonic') {
     // Blue HC-SR04 PCB
     ctx.fillStyle = '#1d4ed8';
