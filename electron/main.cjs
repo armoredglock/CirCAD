@@ -1,5 +1,6 @@
 const { app, BrowserWindow, dialog, ipcMain, Menu, shell } = require('electron');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 
 function getRecentFilePath() {
@@ -560,26 +561,43 @@ app.whenReady().then(() => {
 
       if (process.platform === 'win32' && ext.toLowerCase() === '.exe') {
         const installedExe = path.join(process.env.LOCALAPPDATA || '', 'Programs', 'CirCAD', 'CirCAD.exe');
-        const relaunchExe = fs.existsSync(installedExe) ? installedExe : process.execPath;
         const safeDest = destPath.replace(/'/g, "''");
-        const safeExe = relaunchExe.replace(/'/g, "''");
-        const psScript = [
-          `Start-Sleep -Seconds 1`,
-          `Start-Process -FilePath '${safeDest}' -ArgumentList '/S' -Wait`,
+        const safeInstalled = installedExe.replace(/'/g, "''");
+        const safeExec = process.execPath.replace(/'/g, "''");
+        const psFile = path.join(os.tmpdir(), `circad-update-${Date.now()}.ps1`);
+        const safePsFile = psFile.replace(/'/g, "''");
+        const psContent = [
+          `$ErrorActionPreference = 'SilentlyContinue'`,
+          `for ($i = 0; $i -lt 20; $i++) {`,
+          `  if (-not (Get-Process -Id ${process.pid} -ErrorAction SilentlyContinue)) { break }`,
+          `  Start-Sleep -Milliseconds 300`,
+          `}`,
+          `Get-Process -Name 'CirCAD' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue`,
+          `Start-Sleep -Milliseconds 400`,
+          `$proc = Start-Process -FilePath '${safeDest}' -ArgumentList '/S' -PassThru -Wait`,
+          `Start-Sleep -Milliseconds 600`,
           `Remove-Item -LiteralPath '${safeDest}' -Force -ErrorAction SilentlyContinue`,
-          `if (Test-Path '${safeExe}') { Start-Process -FilePath '${safeExe}' }`,
-        ].join('; ');
-        const child = spawn('powershell.exe', ['-NoProfile', '-WindowStyle', 'Hidden', '-Command', psScript], {
-          detached: true,
-          stdio: 'ignore',
-        });
+          `$targetExe = if (Test-Path -LiteralPath '${safeInstalled}') { '${safeInstalled}' } elseif (Test-Path -LiteralPath '${safeExec}') { '${safeExec}' } else { $null }`,
+          `if ($targetExe) { Start-Process -FilePath $targetExe }`,
+          `Remove-Item -LiteralPath '${safePsFile}' -Force -ErrorAction SilentlyContinue`,
+        ].join('\r\n');
+        fs.writeFileSync(psFile, psContent, 'utf8');
+        const child = spawn(
+          'powershell.exe',
+          ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', psFile],
+          {
+            detached: true,
+            stdio: 'ignore',
+            windowsHide: true,
+          }
+        );
         child.unref();
         setTimeout(() => app.exit(0), 250);
         return { ok: true };
       }
 
       if (process.platform === 'darwin' && ext.toLowerCase() === '.dmg') {
-        const shScript = `sleep 1; MNT=$(hdiutil attach "${destPath}" -nobrowse -quiet | awk 'END{print $NF}'); cp -Rf "$MNT/CirCAD.app" /Applications/; hdiutil detach "$MNT" -quiet; rm -f "${destPath}"; open -a /Applications/CirCAD.app`;
+        const shScript = `for i in $(seq 1 20); do pgrep -x CirCAD >/dev/null || break; sleep 0.3; done; killall CirCAD 2>/dev/null || true; sleep 0.4; MNT=$(hdiutil attach "${destPath}" -nobrowse -quiet | awk 'END{print $NF}'); cp -Rf "$MNT/CirCAD.app" /Applications/; hdiutil detach "$MNT" -quiet; rm -f "${destPath}"; open -a /Applications/CirCAD.app`;
         const child = spawn('sh', ['-c', shScript], { detached: true, stdio: 'ignore' });
         child.unref();
         setTimeout(() => app.exit(0), 250);
