@@ -147,6 +147,8 @@ const COMPONENT_GROUPS: Array<{ label: string; items: ComponentKind[] }> = [
       'arduino_uno_r4_wifi_in',
       'arduino_nano',
       'arduino_nano_every',
+      'arduino_nano_esp32',
+      'arduino_mkr_wifi1010',
       'arduino_mega',
       'arduino_leonardo',
       'arduino_pro_mini',
@@ -154,6 +156,7 @@ const COMPONENT_GROUPS: Array<{ label: string; items: ComponentKind[] }> = [
       'esp32_devkit',
       'esp32_s3',
       'esp32_c3',
+      'seeed_xiao_esp32c3',
       'esp32_cam',
       'esp8266_nodemcu',
       'rpi_pico',
@@ -260,11 +263,14 @@ const COMPONENT_GROUPS: Array<{ label: string; items: ComponentKind[] }> = [
       'soil_moisture',
       'gas_mq2',
       'hx711_loadcell',
+      'ina219_current',
+      'vl53l0x_tof',
+      'lora_sx1278',
     ],
   },
   {
     label: 'Power & Prototyping',
-    items: ['vcc', 'gnd', 'battery_9v', 'breadboard', 'breadboard_half', 'breadboard_mini'],
+    items: ['vcc', 'gnd', 'battery_9v', 'lipo_3s', 'buck_lm2596', 'breadboard', 'breadboard_half', 'breadboard_mini'],
   },
 ];
 
@@ -337,6 +343,14 @@ const COMPONENT_ALIASES: Partial<Record<ComponentKind, string>> = {
   mosfet_module: 'irf520 power switch driver pwm',
   l298n_driver: 'dual h-bridge dc stepper motor driver',
   esc_bldc: 'esc bldc brushless drone motor controller pwm bec 30a quadcopter',
+  arduino_nano_esp32: 'arduino nano esp32 s3 usb-c wifi bluetooth',
+  seeed_xiao_esp32c3: 'seeed studio xiao esp32 c3 mini thumb wifi ble',
+  arduino_mkr_wifi1010: 'arduino mkr wifi 1010 samd21 lipo jst iot',
+  lipo_3s: 'lipo 3s 11.1v drone battery xt60 pack power',
+  buck_lm2596: 'lm2596 dc-dc buck step down voltage regulator 5v',
+  ina219_current: 'ina219 i2c current voltage power shunt sensor',
+  vl53l0x_tof: 'vl53l0x laser time of flight tof distance lidar i2c',
+  lora_sx1278: 'lora sx1278 ra-02 433mhz long range spi radio',
 };
 
 function getPlacementHint(kind: ComponentKind): string {

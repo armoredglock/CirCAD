@@ -682,6 +682,95 @@ export function drawRealisticComponent(
     return true;
   }
 
+  if (comp.kind === 'lipo_3s') {
+    // Yellow/Blue 3S LiPo drone battery pack with XT60 leads
+    ctx.fillStyle = '#0f172a';
+    ctx.strokeStyle = '#eab308';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(px + 6, py + 6, pw - 16, ph - 12, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#eab308';
+    ctx.fillRect(px + 12, py + 12, pw - 28, 18);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '700 9.5px "JetBrains Mono", Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('3S LiPo 11.1V', cx - 2, py + 24);
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '600 8.5px "JetBrains Mono", Consolas, monospace';
+    ctx.fillText(`${comp.props.capacityMah ?? 2200}mAh · XT60`, cx - 2, py + ph - 14);
+
+    // Red & black power wires
+    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.moveTo(px + pw - 10, py + 20);
+    ctx.lineTo(px + pw, py + 20);
+    ctx.stroke();
+    ctx.strokeStyle = '#334155';
+    ctx.beginPath();
+    ctx.moveTo(px + pw - 10, py + 60);
+    ctx.lineTo(px + pw, py + 60);
+    ctx.stroke();
+    return true;
+  }
+
+  if (comp.kind === 'buck_lm2596') {
+    // Blue LM2596 DC-DC Buck Converter PCB with inductor coil & brass trimpot
+    ctx.fillStyle = '#1d4ed8';
+    ctx.strokeStyle = '#60a5fa';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(px + 6, py + 6, pw - 12, ph - 12, 3);
+    ctx.fill();
+    ctx.stroke();
+
+    // Toroidal/shielded inductor
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(px + 20, cy - 14, 26, 28);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = 'bold 7px Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('470', px + 33, cy + 2);
+
+    // Blue brass trimpot
+    ctx.fillStyle = '#0284c7';
+    ctx.fillRect(px + pw - 34, py + 12, 16, 16);
+    ctx.fillStyle = '#eab308';
+    ctx.beginPath();
+    ctx.arc(px + pw - 26, py + 20, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '600 8.5px "JetBrains Mono", Consolas, monospace';
+    ctx.fillText(`LM2596 ${comp.props.outputV ?? 5}V`, cx, py + ph - 12);
+    return true;
+  }
+
+  if (comp.kind === 'ina219_current' || comp.kind === 'vl53l0x_tof' || comp.kind === 'lora_sx1278') {
+    const bg = comp.kind === 'ina219_current' ? '#1e3a8a' : comp.kind === 'vl53l0x_tof' ? '#6d28d9' : '#065f46';
+    const bd = comp.kind === 'ina219_current' ? '#3b82f6' : comp.kind === 'vl53l0x_tof' ? '#a78bfa' : '#34d399';
+    const title = comp.kind === 'ina219_current' ? 'INA219 I2C' : comp.kind === 'vl53l0x_tof' ? 'VL53L0X ToF' : 'LoRa SX1278';
+    ctx.fillStyle = bg;
+    ctx.strokeStyle = bd;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(px + 6, py + 6, pw - 12, ph - 12, 3);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = comp.kind === 'lora_sx1278' ? '#cbd5e1' : '#0f172a';
+    ctx.fillRect(cx - 12, cy - 12, 24, 24);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 8.5px "JetBrains Mono", Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(title, cx, py + ph - 12);
+    return true;
+  }
+
   if (comp.kind === 'ultrasonic') {
     // Blue HC-SR04 PCB
     ctx.fillStyle = '#1d4ed8';

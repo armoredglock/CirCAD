@@ -130,12 +130,23 @@ export function solveCircuit(
       const idx = getNet(comp.id, 'VCC');
       const v = Number(comp.props.voltage ?? 5.0);
       if (idx >= 0) sources.push({ netIdx: idx, voltage: v, rOhms: 0.01 });
-    } else if (comp.kind === 'battery_9v') {
+    } else if (comp.kind === 'battery_9v' || comp.kind === 'lipo_3s') {
       const neg = getNet(comp.id, '-');
       const pos = getNet(comp.id, '+');
-      const v = Number(comp.props.voltage ?? 9.0);
+      const v = Number(comp.props.voltage ?? (comp.kind === 'lipo_3s' ? 11.1 : 9.0));
       if (neg >= 0) sources.push({ netIdx: neg, voltage: 0, rOhms: 0.05 });
-      if (pos >= 0) sources.push({ netIdx: pos, voltage: v, rOhms: 0.5 });
+      if (pos >= 0) sources.push({ netIdx: pos, voltage: v, rOhms: comp.kind === 'lipo_3s' ? 0.08 : 0.5 });
+    } else if (comp.kind === 'buck_lm2596') {
+      const inP = getNet(comp.id, 'IN+');
+      const inN = getNet(comp.id, 'IN-');
+      const outP = getNet(comp.id, 'OUT+');
+      const outN = getNet(comp.id, 'OUT-');
+      if (inN >= 0 && outN >= 0) {
+        sources.push({ netIdx: outN, voltage: 0, rOhms: 0.05 });
+      }
+      if (inP >= 0 && outP >= 0) {
+        sources.push({ netIdx: outP, voltage: Number(comp.props.outputV ?? 5.0), rOhms: 0.5 });
+      }
     } else if (comp.kind === 'esc_bldc') {
       const vbat = getNet(comp.id, 'VBAT');
       const bec = getNet(comp.id, 'BEC');
@@ -152,7 +163,10 @@ export function solveCircuit(
       comp.kind === 'arduino_uno_r4_wifi' ||
       comp.kind === 'arduino_uno_r4_minima_in' ||
       comp.kind === 'arduino_uno_r4_wifi_in' ||
-      comp.kind === 'arduino_due'
+      comp.kind === 'arduino_due' ||
+      comp.kind === 'arduino_nano_esp32' ||
+      comp.kind === 'seeed_xiao_esp32c3' ||
+      comp.kind === 'arduino_mkr_wifi1010'
     ) {
       const gnd = getNet(comp.id, 'GND1');
       const v5 = getNet(comp.id, '5V');
@@ -694,6 +708,10 @@ export function solveCircuit(
       } else if (comp.kind === 'esc_bldc') {
         stampResistor(getNet(comp.id, 'VBAT'), getNet(comp.id, 'GND'), 120);
         stampResistor(getNet(comp.id, 'SIG'), getNet(comp.id, 'GND'), 10000);
+      } else if (comp.kind === 'ina219_current') {
+        stampResistor(getNet(comp.id, 'VIN+'), getNet(comp.id, 'VIN-'), 0.1);
+      } else if (comp.kind === 'buck_lm2596') {
+        stampResistor(getNet(comp.id, 'IN+'), getNet(comp.id, 'IN-'), 450);
       } else if (comp.kind === 'solenoid') {
         stampResistor(getNet(comp.id, '+'), getNet(comp.id, '-'), 18);
       } else if (comp.kind === 'fan_dc') {

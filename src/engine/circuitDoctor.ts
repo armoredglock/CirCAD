@@ -38,6 +38,9 @@ const THREE_THREE_VOLT_MCUS = new Set([
   'stm32_blackpill',
   'arduino_due',
   'bbc_microbit',
+  'arduino_nano_esp32',
+  'seeed_xiao_esp32c3',
+  'arduino_mkr_wifi1010',
 ]);
 
 export function runCircuitDoctor(

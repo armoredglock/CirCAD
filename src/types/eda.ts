@@ -32,6 +32,9 @@ export type ComponentKind =
   | 'teensy_41'
   | 'bbc_microbit'
   | 'attiny85'
+  | 'arduino_nano_esp32'
+  | 'seeed_xiao_esp32c3'
+  | 'arduino_mkr_wifi1010'
   // Passives & Semiconductors (TinyCAD)
   | 'resistor'
   | 'capacitor'
@@ -117,10 +120,15 @@ export type ComponentKind =
   | 'pump_water'
   | 'mosfet_module'
   | 'l298n_driver'
+  | 'ina219_current'
+  | 'vl53l0x_tof'
+  | 'lora_sx1278'
   // Power & Prototyping
   | 'vcc'
   | 'gnd'
   | 'battery_9v'
+  | 'lipo_3s'
+  | 'buck_lm2596'
   | 'breadboard'
   | 'breadboard_half'
   | 'breadboard_mini';

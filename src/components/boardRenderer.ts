@@ -808,5 +808,195 @@ export function drawMcuBoardDiagram(
     ctx.fillStyle = '#f4f4f5';
     ctx.font = 'bold 9px Consolas, monospace';
     ctx.fillText(`micro:bit ${refDes}`, cx, cy + 38);
+  } else if (kind === 'rpi_zero_2w') {
+    // Classic Raspberry Pi Green PCB (compact Zero form factor)
+    ctx.fillStyle = '#15803d';
+    ctx.strokeStyle = isSelected ? selStroke : '#166534';
+    ctx.lineWidth = isSelected ? 2.4 : 1.5;
+    ctx.beginPath();
+    ctx.roundRect(px + 6, py + 8, pw - 12, ph - 16, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    // 40-pin GPIO header along top
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(px + 20, py + 12, pw - 40, 14);
+    for (let hx = px + 26; hx < px + pw - 24; hx += 10) {
+      ctx.fillStyle = '#eab308';
+      ctx.fillRect(hx, py + 14, 3, 3);
+      ctx.fillRect(hx, py + 20, 3, 3);
+    }
+
+    // RP3A0-AU SiP SoC in center
+    ctx.fillStyle = '#1f2937';
+    ctx.fillRect(cx - 22, cy - 14, 44, 44);
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(cx - 22, cy - 14, 44, 44);
+
+    // Mini-HDMI & Dual Micro-USB along bottom edge
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(px + 26, py + ph - 18, 22, 10);
+    ctx.fillRect(cx + 14, py + ph - 16, 16, 8);
+    ctx.fillRect(cx + 42, py + ph - 16, 16, 8);
+
+    // CSI Camera ribbon connector on right
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(px + pw - 18, cy - 16, 10, 32);
+
+    // 4 Corner mounting holes
+    for (const [mx, my] of [
+      [px + 14, py + 16],
+      [px + pw - 14, py + 16],
+      [px + 14, py + ph - 16],
+      [px + pw - 14, py + ph - 16],
+    ]) {
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(mx, my, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(mx, my, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 9px Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(`Pi Zero 2 W · ${refDes}`, cx, cy + 44);
+  } else if (kind === 'stm32_nucleo') {
+    // White STMicroelectronics Nucleo-64 PCB
+    ctx.fillStyle = '#f1f5f9';
+    ctx.strokeStyle = isSelected ? selStroke : '#94a3b8';
+    ctx.lineWidth = isSelected ? 2.4 : 1.5;
+    ctx.beginPath();
+    ctx.roundRect(px + 12, py + 6, pw - 24, ph - 12, 5);
+    ctx.fill();
+    ctx.stroke();
+
+    // Top ST-LINK/V2-1 programmer section
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.moveTo(px + 14, py + 48);
+    ctx.lineTo(px + pw - 14, py + 48);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Mini-USB connector at top
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(cx - 14, py + 4, 28, 16);
+
+    // Morpho & Arduino headers left/right
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(px + 18, py + 58, 12, ph - 74);
+    ctx.fillRect(px + pw - 30, py + 58, 12, ph - 74);
+
+    // Central STM32 LQFP-64 IC
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(cx - 22, cy - 8, 44, 44);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = 'bold 8px Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('STM32', cx, cy + 16);
+
+    // Blue User Button & Black Reset Button
+    ctx.fillStyle = '#2563eb';
+    ctx.fillRect(px + 42, py + ph - 34, 14, 14);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(px + pw - 56, py + ph - 34, 14, 14);
+
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 9px Consolas, monospace';
+    ctx.fillText(`NUCLEO-64 ${refDes}`, cx, py + 34);
+  } else if (kind === 'arduino_nano_esp32') {
+    // Classic Nano form factor with USB-C & ESP32-S3 metal RF shield
+    ctx.fillStyle = '#0d5c63';
+    ctx.strokeStyle = isSelected ? selStroke : '#083d42';
+    ctx.lineWidth = isSelected ? 2.4 : 1.5;
+    ctx.beginPath();
+    ctx.roundRect(px + 8, py + 4, pw - 16, ph - 8, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // USB-C at top
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(cx - 12, py + 2, 24, 14);
+
+    // ESP32-S3 RF module
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(cx - 16, cy - 22, 32, 32);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 7px Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('ESP32', cx, cy - 4);
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 8px Consolas, monospace';
+    ctx.fillText(`NANO ESP32`, cx, cy + 32);
+  } else if (kind === 'seeed_xiao_esp32c3') {
+    // Ultra-compact matte black XIAO PCB
+    ctx.fillStyle = '#18181b';
+    ctx.strokeStyle = isSelected ? selStroke : '#22c55e';
+    ctx.lineWidth = isSelected ? 2.4 : 1.4;
+    ctx.beginPath();
+    ctx.roundRect(px + 8, py + 4, pw - 16, ph - 8, 5);
+    ctx.fill();
+    ctx.stroke();
+
+    // USB-C port at top
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(cx - 10, py + 2, 20, 12);
+
+    // Silver RF Shield
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(cx - 14, cy - 10, 28, 28);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 7px Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('XIAO', cx, cy + 6);
+  } else if (kind === 'arduino_mkr_wifi1010') {
+    // Arduino Teal MKR board with LiPo JST connector & u-blox NINA module
+    ctx.fillStyle = '#006d77';
+    ctx.strokeStyle = isSelected ? selStroke : '#004e56';
+    ctx.lineWidth = isSelected ? 2.4 : 1.5;
+    ctx.beginPath();
+    ctx.roundRect(px + 6, py + 6, pw - 12, ph - 12, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Micro-USB & JST LiPo connector
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillRect(cx - 12, py + 4, 24, 12);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(px + 12, py + 12, 16, 16);
+
+    // u-blox NINA-W102 WiFi shield
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(cx - 16, cy - 14, 32, 28);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(cx - 12, cy + 20, 24, 24);
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 8px Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(`MKR 1010`, cx, cy + 56);
+  } else {
+    // Fallback realistic MCU board artwork
+    ctx.fillStyle = '#0f4c5c';
+    ctx.strokeStyle = isSelected ? selStroke : '#38bdf8';
+    ctx.lineWidth = isSelected ? 2.4 : 1.5;
+    ctx.beginPath();
+    ctx.roundRect(px + 8, py + 6, pw - 16, ph - 12, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(cx - 18, cy - 18, 36, 36);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 9px Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(refDes, cx, cy + 32);
   }
 }
