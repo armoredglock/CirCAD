@@ -79,7 +79,7 @@ export function drawIeeeSheetFrame(
   ctx.textBaseline = 'bottom';
   ctx.font = '500 10px "Segoe UI", system-ui, sans-serif';
   ctx.fillStyle = textCol;
-  ctx.fillText('CirCAD Engineering Schematic', x0 + margin + 10, y0 + h - margin - 8);
+  ctx.fillText('VolCAD Engineering Schematic', x0 + margin + 10, y0 + h - margin - 8);
 
   // Bottom-right Title Block (Tinkercad / ANSI style)
   const tbW = 280;

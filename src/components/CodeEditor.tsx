@@ -79,7 +79,7 @@ const QUICK_SNIPPETS: { label: string; code: string }[] = [
   },
   {
     label: 'Serial Log',
-    code: 'Serial.println("Hello CirCAD");',
+    code: 'Serial.println("Hello VolCAD");',
   },
 ];
 

@@ -207,7 +207,7 @@ export const StartPage: React.FC<StartPageProps> = ({
       >
         <div style={{ padding: '4px 4px 12px' }}>
           <div style={{ fontSize: 'calc(16px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-bright)', letterSpacing: '-0.02em' }}>
-            CirCAD
+            VolCAD
           </div>
           <div style={{ fontSize: 'calc(11px * var(--ui-font-scale, 1))', color: 'var(--text-dim)' }}>Electronics Studio</div>
         </div>
@@ -317,7 +317,7 @@ export const StartPage: React.FC<StartPageProps> = ({
             className="cad-btn-primary"
             onClick={onRestartToUpdate}
             disabled={Boolean(updateProgress)}
-            title={`Update to CirCAD v${availableUpdateVersion}`}
+            title={`Update to VolCAD v${availableUpdateVersion}`}
             style={{
               width: '100%',
               justifyContent: 'center',
@@ -338,7 +338,7 @@ export const StartPage: React.FC<StartPageProps> = ({
             className="cad-tbtn"
             style={{ width: '100%', justifyContent: 'center', height: 32 }}
             onClick={onOpenAbout}
-            title="About CirCAD & Developer"
+            title="About VolCAD & Developer"
           >
             <Info size={14} /> About
           </button>

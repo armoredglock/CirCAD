@@ -1,13 +1,13 @@
 <div align="center">
-  <img src="build/icon.png" alt="CirCAD Logo" width="80" height="80" />
-  <h1>CirCAD</h1>
+  <img src="build/icon.png" alt="VolCAD Logo" width="80" height="80" />
+  <h1>VolCAD</h1>
   <p>
     <strong>Draw the schematic. Write the firmware. Catch wiring faults before they smoke. Export Gerbers.</strong><br/>
     A fast, 100% free, offline desktop CAD &amp; multi-MCU circuit simulator for Windows, macOS, and Linux.
   </p>
   <p>
-    <a href="https://github.com/armoredglock/CirCAD/releases/latest">
-      <img src="https://img.shields.io/github/v/release/armoredglock/CirCAD?label=Release&color=007acc" alt="Latest Release" />
+    <a href="https://github.com/armoredglock/VolCAD/releases/latest">
+      <img src="https://img.shields.io/github/v/release/armoredglock/VolCAD?label=Release&color=007acc" alt="Latest Release" />
     </a>
     <img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-23262c" alt="Platforms" />
     <img src="https://img.shields.io/badge/Cost-100%25%20Free%20%26%20Offline-16a34a" alt="Free & Offline" />
@@ -15,22 +15,22 @@
 </div>
 
 <p align="center">
-  <img src="docs/circad-workspace.png" alt="CirCAD v2.0.0 — Schematic & Simulation Workspace (Dark Mode)" width="100%" />
+  <img src="docs/volcad-workspace.png" alt="VolCAD v2.0.0 — Schematic & Simulation Workspace (Dark Mode)" width="100%" />
 </p>
 
 <details>
   <summary><strong>Preview: Start Screen &amp; Board Configurator (Dark Mode)</strong></summary>
   <br/>
-  <img src="docs/circad-ui.png" alt="CirCAD v2.0.0 — Home & Board Configurator (Dark Mode)" width="100%" />
+  <img src="docs/volcad-ui.png" alt="VolCAD v2.0.0 — Home & Board Configurator (Dark Mode)" width="100%" />
 </details>
 
 ---
 
-## Why CirCAD?
+## Why VolCAD?
 
 Most hardware tools force you to bounce between three separate apps — a browser simulator for Arduino code, a schematic editor, and a PCB layout tool — or lock basic features behind subscriptions and cloud accounts.
 
-**CirCAD puts the whole workbench in one offline desktop app:**
+**VolCAD puts the whole workbench in one offline desktop app:**
 
 - **Drop-In Tinkercad Compatibility** — Paste standard `setup()` / `loop()` sketches using `LED_BUILTIN`, `digitalWrite(13, HIGH)`, `analogWrite()`, `tone()`, `INPUT_PULLUP`, `#define`, or `A0`–`A5` and run them immediately across Arduino, ESP32, Pico, STM32, and ATtiny85 boards without rewriting pin names.
 - **IEEE Schematic Sheet & 3D Isometric PCB View** — Switch between realistic board artwork and a classic IEEE title-block schematic sheet, or inspect `.pcb` traces in an interactive 3D Isometric view with animated current flow.
@@ -53,15 +53,15 @@ Most hardware tools force you to bounce between three separate apps — a browse
 
 ## Install
 
-Download the installer for your OS from **[GitHub Releases](https://github.com/armoredglock/CirCAD/releases/latest)** — no Node.js or terminal setup required.
+Download the installer for your OS from **[GitHub Releases](https://github.com/armoredglock/VolCAD/releases/latest)** — no Node.js or terminal setup required.
 
 | Platform | Package | Notes |
 | --- | --- | --- |
-| **Windows (x64)** | `CirCAD-<version>-win-x64-Setup.exe` | Run the installer (or extract `CirCAD-<version>-win-x64-portable.zip` for portable use). |
-| **macOS (Intel / Apple Silicon)** | `CirCAD-<version>-mac-x64.dmg` / `CirCAD-<version>-mac-arm64.dmg` | Drag **CirCAD** into **Applications**. On first launch, right-click → **Open** if Gatekeeper prompts for an unsigned build. |
-| **Linux (x64)** | `CirCAD-<version>-linux-x64.AppImage` / `.deb` | `chmod +x *.AppImage && ./CirCAD-*.AppImage`, or `sudo dpkg -i CirCAD-*.deb`. |
+| **Windows (x64)** | `VolCAD-<version>-win-x64-Setup.exe` | Run the installer (or extract `VolCAD-<version>-win-x64-portable.zip` for portable use). |
+| **macOS (Intel / Apple Silicon)** | `VolCAD-<version>-mac-x64.dmg` / `VolCAD-<version>-mac-arm64.dmg` | Drag **VolCAD** into **Applications**. On first launch, right-click → **Open** if Gatekeeper prompts for an unsigned build. |
+| **Linux (x64)** | `VolCAD-<version>-linux-x64.AppImage` / `.deb` | `chmod +x *.AppImage && ./VolCAD-*.AppImage`, or `sudo dpkg -i VolCAD-*.deb`. |
 
-CirCAD checks `armoredglock/CirCAD` on startup (and via **Settings → GitHub Updates**) and can update in-place when a new release is published.
+VolCAD checks `armoredglock/VolCAD` on startup (and via **Settings → GitHub Updates**) and can update in-place when a new release is published.
 
 ---
 

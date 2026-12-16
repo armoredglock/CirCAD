@@ -133,7 +133,7 @@ function createWindow() {
     minHeight: 680,
     show: false,
     opacity: 0,
-    title: 'CirCAD',
+    title: 'VolCAD',
     icon: path.join(__dirname, '..', 'build', 'icon.png'),
     backgroundColor: '#f3f4f6',
     autoHideMenuBar: true,
@@ -260,13 +260,13 @@ app.whenReady().then(() => {
     const parentWin = BrowserWindow.fromWebContents(event.sender) || undefined;
     const { canceled, filePath } = await dialog.showSaveDialog(parentWin, {
       title: 'Export Project as PDF',
-      defaultPath: defaultFileName || 'CirCAD_Project.pdf',
+      defaultPath: defaultFileName || 'VolCAD_Project.pdf',
       filters: [{ name: 'PDF Document', extensions: ['pdf'] }],
     });
     if (canceled || !filePath) {
       return { saved: false };
     }
-    const tmpHtml = path.join(app.getPath('temp'), `circad-export-${Date.now()}.html`);
+    const tmpHtml = path.join(app.getPath('temp'), `volcad-export-${Date.now()}.html`);
     fs.writeFileSync(tmpHtml, html, 'utf8');
     const pdfWin = new BrowserWindow({
       show: false,
@@ -341,7 +341,7 @@ app.whenReady().then(() => {
           apiUrl,
           {
             headers: {
-              'User-Agent': 'CirCAD-Updater',
+              'User-Agent': 'VolCAD-Updater',
               Accept: 'application/vnd.github+json',
             },
             timeout: 8000,
@@ -375,7 +375,7 @@ app.whenReady().then(() => {
           url,
           {
             headers: {
-              'User-Agent': 'CirCAD-App',
+              'User-Agent': 'VolCAD-App',
               Accept: 'application/atom+xml, application/xml, text/html',
             },
             timeout: 8000,
@@ -420,10 +420,10 @@ app.whenReady().then(() => {
             const ver = tag.replace(/^v/i, '');
             const fileName =
               process.platform === 'win32'
-                ? `CirCAD-${ver}-win-x64-Setup.exe`
+                ? `VolCAD-${ver}-win-x64-Setup.exe`
                 : process.platform === 'darwin'
-                ? `CirCAD-${ver}-mac-x64.dmg`
-                : `CirCAD-${ver}-linux-x64.AppImage`;
+                ? `VolCAD-${ver}-mac-x64.dmg`
+                : `VolCAD-${ver}-linux-x64.AppImage`;
             release = {
               tag_name: tag,
               name: titleMatch ? titleMatch[1] : tag,
@@ -516,7 +516,7 @@ app.whenReady().then(() => {
 
     const extMatch = urlStr.match(/\.(exe|dmg|AppImage|deb|zip)(?=\?|$)/i);
     const ext = extMatch ? `.${extMatch[1]}` : '.bin';
-    const destPath = path.join(app.getPath('temp'), `CirCAD-update-${Date.now()}${ext}`);
+    const destPath = path.join(app.getPath('temp'), `VolCAD-update-${Date.now()}${ext}`);
 
     const downloadWithRedirects = (targetUrl, depth = 0) =>
       new Promise((resolve, reject) => {
@@ -524,7 +524,7 @@ app.whenReady().then(() => {
         const client = targetUrl.startsWith('https:') ? https : http;
         const req = client.get(
           targetUrl,
-          { headers: { 'User-Agent': 'CirCAD-Updater' }, timeout: 30000 },
+          { headers: { 'User-Agent': 'VolCAD-Updater' }, timeout: 30000 },
           (res) => {
             if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
               res.resume();
@@ -560,11 +560,11 @@ app.whenReady().then(() => {
       sendProgress(100, 'Installing update & restarting...');
 
       if (process.platform === 'win32' && ext.toLowerCase() === '.exe') {
-        const installedExe = path.join(process.env.LOCALAPPDATA || '', 'Programs', 'CirCAD', 'CirCAD.exe');
+        const installedExe = path.join(process.env.LOCALAPPDATA || '', 'Programs', 'VolCAD', 'VolCAD.exe');
         const safeDest = destPath.replace(/'/g, "''");
         const safeInstalled = installedExe.replace(/'/g, "''");
         const safeExec = process.execPath.replace(/'/g, "''");
-        const psFile = path.join(os.tmpdir(), `circad-update-${Date.now()}.ps1`);
+        const psFile = path.join(os.tmpdir(), `volcad-update-${Date.now()}.ps1`);
         const safePsFile = psFile.replace(/'/g, "''");
         const psContent = [
           `$ErrorActionPreference = 'SilentlyContinue'`,
@@ -572,7 +572,7 @@ app.whenReady().then(() => {
           `  if (-not (Get-Process -Id ${process.pid} -ErrorAction SilentlyContinue)) { break }`,
           `  Start-Sleep -Milliseconds 300`,
           `}`,
-          `Get-Process -Name 'CirCAD' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue`,
+          `Get-Process -Name 'VolCAD' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue`,
           `Start-Sleep -Milliseconds 400`,
           `$proc = Start-Process -FilePath '${safeDest}' -ArgumentList '/S' -PassThru -Wait`,
           `Start-Sleep -Milliseconds 600`,
@@ -597,7 +597,7 @@ app.whenReady().then(() => {
       }
 
       if (process.platform === 'darwin' && ext.toLowerCase() === '.dmg') {
-        const shScript = `for i in $(seq 1 20); do pgrep -x CirCAD >/dev/null || break; sleep 0.3; done; killall CirCAD 2>/dev/null || true; sleep 0.4; MNT=$(hdiutil attach "${destPath}" -nobrowse -quiet | awk 'END{print $NF}'); cp -Rf "$MNT/CirCAD.app" /Applications/; hdiutil detach "$MNT" -quiet; rm -f "${destPath}"; open -a /Applications/CirCAD.app`;
+        const shScript = `for i in $(seq 1 20); do pgrep -x VolCAD >/dev/null || break; sleep 0.3; done; killall VolCAD 2>/dev/null || true; sleep 0.4; MNT=$(hdiutil attach "${destPath}" -nobrowse -quiet | awk 'END{print $NF}'); cp -Rf "$MNT/VolCAD.app" /Applications/; hdiutil detach "$MNT" -quiet; rm -f "${destPath}"; open -a /Applications/VolCAD.app`;
         const child = spawn('sh', ['-c', shScript], { detached: true, stdio: 'ignore' });
         child.unref();
         setTimeout(() => app.exit(0), 250);

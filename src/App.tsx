@@ -649,7 +649,7 @@ export function App() {
     () => localStorage.getItem('cf_confirmUnsavedExit') !== 'false'
   );
   const [githubRepo, setGithubRepo] = useState<string>(
-    () => localStorage.getItem('cf_githubRepo') || 'armoredglock/CirCAD'
+    () => localStorage.getItem('cf_githubRepo') || 'armoredglock/VolCAD'
   );
   const [updatePrompt, setUpdatePrompt] = useState<{
     currentVersion: string;
@@ -675,7 +675,7 @@ export function App() {
     async (manual = false) => {
       const repo = githubRepo.trim();
       if (!repo) {
-        if (manual) setUpdateStatus('Enter owner/repo (e.g. user/circad) first.');
+        if (manual) setUpdateStatus('Enter owner/repo (e.g. user/volcad) first.');
         return;
       }
       if (manual) setUpdateStatus('Checking GitHub Releases...');
@@ -2100,7 +2100,7 @@ export function App() {
 <html>
 <head>
 <meta charset="utf-8" />
-<title>${esc(titleText)} - CirCAD Export</title>
+<title>${esc(titleText)} - VolCAD Export</title>
 <style>
   * { box-sizing: border-box; }
   body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #1e293b; margin: 0; padding: 24px; background: #ffffff; }
@@ -2122,7 +2122,7 @@ export function App() {
       <h1 class="title">${esc(titleText)}</h1>
       <div style="font-size:12px;color:#475569;margin-top:4px;">${esc(boardLabel)} · ${project.components.length} Components · ${project.wires.length} Wires</div>
     </div>
-    <div class="meta">Exported from CirCAD<br/>${esc(new Date().toLocaleString())}</div>
+    <div class="meta">Exported from VolCAD<br/>${esc(new Date().toLocaleString())}</div>
   </div>
   ${
     incSch
@@ -2555,7 +2555,7 @@ export function App() {
                         type="text"
                         className="cad-input"
                         style={{ flex: 1 }}
-                        placeholder="e.g. yourname/circad"
+                        placeholder="e.g. yourname/volcad"
                         value={githubRepo}
                         onChange={(e) => {
                           setGithubRepo(e.target.value);
@@ -2586,7 +2586,7 @@ export function App() {
     <div className="cad-modal-backdrop" onClick={() => setUpdatePrompt(null)}>
       <div className="cad-modal" style={{ width: 420 }} onClick={(e) => e.stopPropagation()}>
         <div className="cad-modal-header">
-          <span>Update Available — CirCAD v{updatePrompt.latestVersion}</span>
+          <span>Update Available — VolCAD v{updatePrompt.latestVersion}</span>
           <button className="cad-tbtn" onClick={() => setUpdatePrompt(null)}>
             Later
           </button>
@@ -2656,7 +2656,7 @@ export function App() {
     <div className="cad-modal-backdrop" onClick={() => setAboutOpen(false)}>
       <div className="cad-modal" style={{ width: 460, maxWidth: '94vw' }} onClick={(e) => e.stopPropagation()}>
         <div className="cad-modal-header" style={{ padding: '12px 16px' }}>
-          <span>About CirCAD</span>
+          <span>About VolCAD</span>
           <button
             className="cad-tbtn"
             style={{ height: 24, padding: '0 6px' }}
@@ -2669,12 +2669,12 @@ export function App() {
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <img
               src="./icon.png"
-              alt="CirCAD"
+              alt="VolCAD"
               style={{ width: 44, height: 44, borderRadius: 4, border: '1px solid var(--border)', flexShrink: 0 }}
             />
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 'calc(16px * var(--ui-font-scale, 1))', fontWeight: 700, color: 'var(--text-bright)' }}>
-                CirCAD v2.0.2
+                VolCAD v2.0.2
               </div>
               <div style={{ fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text-dim)', marginTop: 2 }}>
                 Schematic Capture, Multi-MCU Simulation &amp; Dual-Layer PCB Studio
@@ -2704,7 +2704,7 @@ export function App() {
           </table>
 
           <div style={{ padding: '10px 12px', borderRadius: 'var(--ui-radius, 3px)', background: 'var(--bg-dock)', border: '1px solid var(--border-subtle)', fontSize: 'calc(12px * var(--ui-font-scale, 1))', color: 'var(--text)', lineHeight: 1.55 }}>
-            CirCAD is built completely free so students, hobbyists, and engineers can draw schematics, run Tinkercad-compatible firmware, inspect live voltages and faults, and export manufacturing-ready Gerbers offline on any machine.
+            VolCAD is built completely free so students, hobbyists, and engineers can draw schematics, run Tinkercad-compatible firmware, inspect live voltages and faults, and export manufacturing-ready Gerbers offline on any machine.
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -2766,7 +2766,7 @@ export function App() {
     <div className="cad-modal-backdrop" onClick={() => setGuideOpen(false)}>
       <div className="cad-modal" style={{ width: 680, maxWidth: '94vw', maxHeight: '86vh', display: 'flex', flexDirection: 'column' }} onClick={(e) => e.stopPropagation()}>
         <div className="cad-modal-header" style={{ padding: '12px 16px' }}>
-          <span>CirCAD User Guide &amp; Feature Reference</span>
+          <span>VolCAD User Guide &amp; Feature Reference</span>
           <button
             className="cad-tbtn"
             style={{ height: 24, padding: '0 6px' }}
@@ -3535,7 +3535,7 @@ export function App() {
             <button
               onClick={requestRestartToUpdate}
               disabled={Boolean(updateProgress)}
-              title={`Update to CirCAD v${availableUpdate.latestVersion}`}
+              title={`Update to VolCAD v${availableUpdate.latestVersion}`}
               style={{
                 background: '#3b82f6',
                 color: '#ffffff',
@@ -7625,14 +7625,14 @@ export function App() {
                   {dirty
                     ? `Do you want to save the changes to "${project?.name ?? 'Untitled Project'}" before ${
                         leaveConfirmAction === 'app-close'
-                          ? 'closing CirCAD'
+                          ? 'closing VolCAD'
                           : leaveConfirmAction === 'update-restart'
                           ? 'restarting to update'
                           : 'returning to Home'
                       }?`
                     : `Stop the running simulation and ${
                         leaveConfirmAction === 'app-close'
-                          ? 'close CirCAD'
+                          ? 'close VolCAD'
                           : leaveConfirmAction === 'update-restart'
                           ? 'restart to update'
                           : 'return to Home'
